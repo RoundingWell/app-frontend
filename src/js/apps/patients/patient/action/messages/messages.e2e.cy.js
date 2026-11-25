@@ -7,7 +7,7 @@ import fxTestSettings from 'fixtures/test/settings';
 import { getAction } from 'support/api/actions';
 import { testForm } from 'support/api/forms';
 import { getFlow } from 'support/api/flows';
-import { getClinician } from 'support/api/clinicians';
+import { getClinician, getCurrentClinician } from 'support/api/clinicians';
 import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
 import { getPatientField } from 'support/api/patient-fields';
@@ -74,7 +74,7 @@ function getSavedText(data, attributes, action) {
   return getMessage({
     id: data.id,
     attributes: { ...data.attributes, direction: 'outbound', ...attributes },
-    relationships: { action: getRelationship(action) },
+    relationships: { action: getRelationship(action), author: getRelationship(getCurrentClinician()) },
   });
 }
 
@@ -421,7 +421,7 @@ context('patient action messages', function() {
 
   specify('send a message', function() {
     // Midnight today, so a text sent now always sorts after it.
-    const text = getText({ sortAt: getDayTs(0, 0), body: 'See you soon.', action: testAction });
+    const text = getText({ sortAt: getDayTs(0, 0), body: 'See you soon.', action: testAction, author: getCurrentClinician() });
     const texts = [text];
     let sendFails = true;
     let releaseSend;
@@ -535,6 +535,7 @@ context('patient action messages', function() {
     cy
       .contains('.messaging-card', 'Can you come in Tuesday?')
       .should('contain', 'Not sent')
+      .and('contain', 'Clinician McTester')
       .and('have.class', 'messaging-card--continuation')
       .and('not.contain', 'Sending…')
       .find('[role="alert"]')
@@ -576,7 +577,7 @@ context('patient action messages', function() {
       .should('not.have.class', 'messaging-card--new')
       .and('not.have.class', 'messaging-card--continuation')
       .and('have.class', 'messaging-card--outbound')
-      .and('contain', 'Cypress Clinic')
+      .and('contain', 'Clinician McTester')
       .and('not.contain', 'Sending…')
       .and('not.contain', 'Message could not be sent.');
 
