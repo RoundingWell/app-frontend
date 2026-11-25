@@ -137,6 +137,7 @@ export default App.extend({
       send_status: 'sending',
       _patient: this.patient.getResource(),
       _action: this.action.getResource(),
+      _author: Radio.request('bootstrap', 'currentUser').getResource(),
     });
 
     this.showModels([...this.window.models, message]);
