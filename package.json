@@ -121,6 +121,7 @@
   "dependencies": {
     "@formatjs/intl": "^4.1.8",
     "@mnjs/adapters": "5.2.0",
+    "@mnjs/router": "0.2.0",
     "@roundingwell/care-ops-8x8": "workspace:*",
     "@roundingwell/care-ops-auth": "workspace:*",
     "@roundingwell/care-ops-config": "workspace:*",
