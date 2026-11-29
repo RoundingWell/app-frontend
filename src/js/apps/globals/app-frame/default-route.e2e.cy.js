@@ -3,15 +3,23 @@ import { NIL as NIL_UUID } from 'uuid';
 import { getErrors, getRelationship } from 'helpers/json-api';
 
 import { getCurrentClinician } from 'support/api/clinicians';
+import { getStates } from 'support/api/states';
 
 context('default routes', function() {
   let releaseBootstrap;
   let releaseAppFrame;
   let startupObserver;
+  let releaseArea;
+  let releaseWorkspace;
 
   afterEach(function() {
     startupObserver?.disconnect();
     startupObserver = null;
+
+    releaseArea?.();
+    releaseArea = null;
+    releaseWorkspace?.();
+    releaseWorkspace = null;
 
     if (releaseBootstrap) {
       releaseBootstrap();
@@ -24,6 +32,106 @@ context('default routes', function() {
       cy.wait('@failedAppFrame');
       releaseAppFrame = null;
     }
+  });
+
+  specify('fetches workspace data while a permitted area chunk is held and shares initial readiness', function() {
+    let workspaceRequests = 0;
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.continue();
+          resolve();
+        };
+      });
+    }).as('heldPatientArea');
+
+    cy.intercept('GET', '/api/states', req => {
+      workspaceRequests++;
+      return new Cypress.Promise(resolve => {
+        releaseWorkspace = () => {
+          releaseWorkspace = null;
+          req.reply({
+            body: {
+              data: getStates(),
+              included: [],
+            },
+          });
+          resolve();
+        };
+      });
+    }).as('heldInitialWorkspace');
+
+    cy.routesForDefault().visit('/worklist/owned-by', {
+      noWait: true,
+    });
+
+    cy.wrap(null).should(() => {
+      expect(releaseArea, 'the permitted feature chunk is held').to.be.a('function');
+      expect(workspaceRequests, 'workspace fetch starts before the chunk is released').to.equal(1);
+    });
+
+    cy.window().then(win => expect(win.router.hasRoute('worklist')).to.equal(false));
+    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
+    cy.then(() => releaseArea());
+    cy.wait('@heldPatientArea');
+
+    cy.window().should(win => {
+      expect(win.router.getCurrent()?.name, 'routing starts while workspace data remains held').to.equal('worklist');
+    });
+    cy.then(() => {
+      expect(workspaceRequests, 'the routed selection joins the initial workspace fetch').to.equal(1);
+      releaseWorkspace();
+    });
+    cy.wait('@heldInitialWorkspace');
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.then(() => expect(workspaceRequests, 'ready selection still used one workspace fetch').to.equal(1));
+  });
+
+  specify('observes an early workspace failure when the permitted area import also fails', function() {
+    const unhandled = [];
+    cy.on('uncaught:exception', (error, runnable, promise) => {
+      if (promise) return false;
+    });
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.reply({
+            statusCode: 503,
+          });
+          resolve();
+        };
+      });
+    }).as('failedPatientArea');
+    cy.intercept('GET', '/api/states', {
+      statusCode: 403,
+      body: {
+        errors: getErrors({
+          status: '403',
+        }),
+      },
+    }).as('failedWorkspaceBeforeArea');
+
+    cy.routesForDefault().visit('/worklist/owned-by', {
+      noWait: true,
+      onBeforeLoad(win) {
+        win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
+      },
+    });
+
+    cy.wait('@failedWorkspaceBeforeArea');
+    cy.wrap(null).should(() => expect(releaseArea).to.be.a('function'));
+    cy.then(() => releaseArea());
+    cy.wait('@failedPatientArea');
+    cy.get('.startup__error').should('be.visible').and('contain', 'We couldn\'t load your workspace');
+    cy.get('.startup__retry').should('be.enabled');
+    cy.window().then(win => {
+      expect(win.router.isRunning(), 'a failed import never activates routing').to.equal(false);
+      expect(unhandled, 'both concurrent failures are observed').to.deep.equal([]);
+    });
   });
 
   specify('default route', function() {

@@ -15,16 +15,22 @@ export default RouteApp.extend({
   async prepareStart(options, { signal }) {
     // These apps capture workspace-specific stores and filters at construction.
     each(this.areaTypes, (AreaApp, name) => this.removeChildApp(name));
-    await Radio.request('workspace', 'fetch', {
+    const workspaceReady = Radio.request('workspace', 'fetch', {
       workspace: options.workspace,
       signal,
     });
+    // Fetch immediately while permitted area chunks load. Observe an early
+    // failure, but keep this selection pending until its route types are ready.
+    workspaceReady.catch(() => {});
+    const areaTypes = await options.areaTypes;
+    signal.throwIfAborted();
+    await workspaceReady;
     signal.throwIfAborted();
     await this.getChildApp('sidebar').start({
       region: options.sidebarRegion,
     });
     signal.throwIfAborted();
-    return options.areaTypes;
+    return areaTypes;
   },
   onStart(app, options, areaTypes) {
     this.areaTypes = areaTypes;

@@ -35,6 +35,12 @@ still be pending. AppFrame observes the initial workspace selection and Router
 activation together. The initial selection's exact failure belongs to root
 startup; other navigation failures use browser error reporting.
 
+Workspace fetches overlap permitted feature imports. The shared area-types
+promise covers registration and routing activation, so the first route joins
+the initial workspace preparation. Fetch's existing global error event is held
+only during this startup interval and presented before workspace failure reaches
+root; aborted or failed imports discard that handoff.
+
 Return required work from route handlers, including detail/sidebar completion.
 Keep match authority checks after awaited domain work. Handle mounted startup
 failures through `handleRouteError` with `phase: 'start'`; unexpected detail

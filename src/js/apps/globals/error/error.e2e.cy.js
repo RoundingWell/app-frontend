@@ -4,6 +4,13 @@ import { getAction } from 'support/api/actions';
 import { getPatient } from 'support/api/patients';
 
 context('Global Error Page', function() {
+  let releaseArea;
+
+  afterEach(function() {
+    releaseArea?.();
+    releaseArea = null;
+  });
+
   beforeEach(function() {
     cy.routesForDefault();
   });
@@ -90,9 +97,20 @@ context('Global Error Page', function() {
   });
 
   specify('workspace error', function() {
+    const unhandled = [];
     cy.on('uncaught:exception', () => {
       return false;
     });
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.continue();
+          resolve();
+        };
+      });
+    }).as('heldPatientAreaForWorkspaceError');
 
     cy
       .intercept('GET', '/api/states', {
@@ -100,12 +118,28 @@ context('Global Error Page', function() {
         body: {},
       })
       .as('routeStates')
-      .visit({ noWait: true })
+      .visit({
+        noWait: true,
+        onBeforeLoad(win) {
+          win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
+        },
+      })
       .wait('@routeStates');
+
+    cy.wrap(null).should(() => expect(releaseArea, 'the workspace failed before its feature chunk loads').to.be.a('function'));
+    cy.then(() => releaseArea());
+    cy.wait('@heldPatientAreaForWorkspaceError');
 
     cy
       .get('.error-page')
       .should('contain', 'Error code: 500.');
+
+    cy.get('.startup__error').should('not.exist');
+    cy.get('@routeStates.all').should('have.length', 1);
+    cy.window().then(win => {
+      expect(win.router.getCurrent().name).to.equal('unknownError');
+      expect(unhandled, 'early error handoff remains observed').to.deep.equal([]);
+    });
   });
 
   specify('recovers from a workspace error and still reports a later patient startup failure', function() {

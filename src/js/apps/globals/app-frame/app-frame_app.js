@@ -55,16 +55,58 @@ export default App.extend({
     await workspaces.start();
     signal.throwIfAborted();
 
-    this.areaTypes ||= await loadAreas();
-    signal.throwIfAborted();
-    this.unmountAreas ||= router.mount(areaRoutes(this.areaTypes), {
-      parent: 'workspace',
-      controller: this,
-      owner: this,
+    const eventRouter = Radio.channel('event-router');
+    let earlyError;
+    const captureError = status => {
+      if (!router.isRunning()) {
+        earlyError = {
+          status,
+        };
+      }
+    };
+    const stopCapturing = () => this.stopListening(eventRouter, 'unknownError', captureError);
+    let earlyNavigation;
+    const onRouterStart = () => {
+      stopCapturing();
+      if (earlyError) {
+        earlyNavigation = Radio.request('router', 'navigate:event', 'unknownError', {}, {
+          info: earlyError,
+        });
+      }
+    };
+    const stopObserving = () => {
+      stopCapturing();
+      this.stopListening(router, 'start', onRouterStart);
+    };
+    this.listenTo(eventRouter, 'unknownError', captureError);
+    this.listenToOnce(router, 'start', onRouterStart);
+    signal.addEventListener('abort', stopObserving, {
+      once: true,
     });
 
-    // Workspace prerequisites must load even while an initial legacy redirect
-    // waits for its resource. Enable error routing before awaiting those loads.
+    const areaTypes = (async() => {
+      let types;
+      try {
+        types = this.areaTypes || await loadAreas();
+      } catch(error) {
+        workspaces.stop();
+        throw error;
+      }
+      signal.throwIfAborted();
+      this.areaTypes = types;
+      this.unmountAreas ||= router.mount(areaRoutes(types), {
+        parent: 'workspace',
+        controller: this,
+        owner: this,
+      });
+
+      // Fetch's existing error event may precede routing during parallel loads.
+      // Replay only this startup handoff, before workspace failure reaches root.
+      await router.start();
+      await earlyNavigation;
+      signal.throwIfAborted();
+      return types;
+    })();
     const workspace = Radio.request('workspace', 'current');
     const initialWorkspace = workspaces.switchTo('workspace', {
       key: {
@@ -73,7 +115,7 @@ export default App.extend({
       options: {
         ...this.shellOptions,
         workspace,
-        areaTypes: this.areaTypes,
+        areaTypes,
       },
     }).catch(error => {
       this.workspaceStartupFailure = {
@@ -81,8 +123,13 @@ export default App.extend({
       };
       throw error;
     });
-    await Promise.all([initialWorkspace, router.start()]);
-    signal.throwIfAborted();
+    try {
+      await Promise.all([initialWorkspace, areaTypes]);
+      signal.throwIfAborted();
+    } finally {
+      stopObserving();
+      signal.removeEventListener('abort', stopObserving);
+    }
   },
   onStart() {
     // Workspace prerequisites are ready even when the engine leaves an initial
