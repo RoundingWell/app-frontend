@@ -7,6 +7,15 @@ import App from 'js/base/app';
 
 import router, { eventNavigationReport, getPositionalParamNames } from 'js/router';
 
+export function reportRouteError(error, match, { info }) {
+  const report = info?.[eventNavigationReport];
+  if (report) {
+    report(error, true);
+    return;
+  }
+  window.reportError(error);
+}
+
 export default App.extend({
   channelName: 'router',
 
@@ -34,7 +43,13 @@ export default App.extend({
   },
 
   navigateEvent(name, params, options) {
-    const report = {};
+    let reported = false;
+    const report = (error, routed) => {
+      if (reported) return;
+      if (routed) window.reportError(error);
+      else addError(error);
+      reported = true;
+    };
     const info = {
       ...options?.info,
       [eventNavigationReport]: report,
@@ -49,9 +64,8 @@ export default App.extend({
       delete info[eventNavigationReport];
       throw error;
     }
-    return finished.catch(error => {
-      if (!report.handled || !Object.is(report.handled.error, error)) addError(error);
-    }).finally(() => delete info[eventNavigationReport]);
+    return finished.catch(error => report(error, false))
+      .finally(() => delete info[eventNavigationReport]);
   },
 
   // Radio remains synchronous; these events request named navigation.

@@ -32,8 +32,9 @@ sidebar operations and failure presentation in the owning feature.
 
 Workspace preparation must run while an initial legacy resource lookup may
 still be pending. AppFrame observes the initial workspace selection and Router
-activation together. The initial selection's exact failure belongs to root
-startup; other navigation failures use browser error reporting.
+activation together. Initial Matches share that exact selection promise and keep
+its rejection. Root owns its startup failure; independent navigation failures
+use the routing reporter.
 
 Workspace fetches overlap permitted feature imports. The startup-only
 `routingReady` promise resolves to the area types after area registration,
@@ -42,6 +43,10 @@ route joins the initial workspace preparation. Later routes pass the prepared
 `areaTypes` directly and retain the same awaited checkpoint. Fetch's existing
 global error event is held only during this startup interval and presented before
 workspace failure reaches root; aborted or failed imports discard that handoff.
+Cached data can fulfill a workspace request while its background refresh still
+fails, so this handoff also preserves those errors. When startup itself rejects
+with a 5xx response, Root presents that response's status rather than a later
+sibling event's status.
 Do not wait for initial-dispatch completion: an initial legacy lookup may still
 be pending. This handoff does not queue all pre-start navigation.
 
@@ -56,9 +61,10 @@ covers filter replacements before initial content or a handled error is shown.
 Stopping settles that promise. Other patient content uses normal selection.
 
 Legacy flow lookup failures clear the current area and sidebar without starting
-Patients solely to clear it. Root error commits use the same cleanup without
-reloading failed workspace prerequisites. The outgoing patients area releases
-its dialer context through its stop hook.
+Patients solely to clear it. Root sends committed Matches to ErrorApp, which
+claims the global error destinations. For those commits Root asks AppFrame to
+clear only its current area and sidebar, without preparing a workspace. The
+outgoing patients area releases its dialer context through its stop hook.
 
 ## Existing navigation callers
 
@@ -69,9 +75,11 @@ manual focus/scroll because Views own pane focus and scrolling.
 
 `Radio.request('router', 'navigate', name, params, options)` returns the original
 completion promise. `navigate:event` observes fire-and-forget rejection using a
-per-call reporting token: AppFrame reports the exact failure once, while the
-bridge still reports driver/setup failures that never reached route handling.
-The token is transient and never stored in browser history.
+per-call reporting function. Root delegates routed errors to that function; the
+completion observer handles failures that never reached routing. The function is
+transient and never stored in browser history. Root observes the actual initial
+workspace promise to leave its exact failure with startup reporting, preserving
+the Router's rejection and reporting independent failures normally.
 
 HistoryService calls the shared Router directly for Back, with the caller's
 synchronous empty-history fallback. It observes completion and emits modal cleanup

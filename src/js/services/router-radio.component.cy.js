@@ -2,14 +2,15 @@ import { Radio } from 'marionette';
 import { testScope } from '@mnjs/test/cypress';
 import { routeTable } from '@mnjs/router';
 
-import router, { eventNavigationReport } from 'js/router';
+import router from 'js/router';
 
 import PatientsApp from 'js/apps/patients/patients-main_app';
 
-import RouterRadioService from './router-radio';
+import RouterRadioService, { reportRouteError } from './router-radio';
 import LatestListService from './latest-list';
 
 function reportingFixture() {
+  const browserReport = cy.stub(window, 'reportError');
   const customReport = cy.spy(console, 'error');
   const attempts = [];
   cy.stub(router, 'navigate').callsFake((name, params, options) => {
@@ -24,6 +25,7 @@ function reportingFixture() {
     };
   });
   return {
+    browserReport,
     customReport,
     attempts,
   };
@@ -34,6 +36,8 @@ context('RouterRadioService', function() {
 
   beforeEach(function() {
     const scope = testScope();
+    router.on('route:error', reportRouteError);
+    scope.defer(() => router.off('route:error', reportRouteError));
     scope.defer(router.mount(routeTable(PatientsApp), {
       parent: 'workspace',
       controller: {
@@ -113,7 +117,7 @@ context('RouterRadioService', function() {
 
   specify('observes Back to List failures once without losing list query or current workspace', async function() {
     testScope().own(new LatestListService());
-    const { customReport, attempts } = reportingFixture();
+    const { browserReport, customReport, attempts } = reportingFixture();
     const query = new URLSearchParams('filter=one&filter=two');
     const info = {
       worklist: {
@@ -143,12 +147,13 @@ context('RouterRadioService', function() {
     expect(router.navigate.firstCall.args[2].query).to.equal(query);
     const attempt = attempts[0];
     expect(attempt.info.worklist).to.equal(info.worklist);
-    attempt.info[eventNavigationReport].handled = {
-      error,
-    };
+    router.triggerMethod('route:error', error, null, {
+      info: attempt.info,
+    });
     attempt.reject(error);
     await Promise.allSettled([attempt.promise]);
     expect(customReport).not.to.have.been.called;
+    expect(browserReport).to.have.been.calledOnceWithExactly(error);
 
     Radio.request('history', 'go:latestList');
     attempts[1].reject(error);
@@ -162,20 +167,26 @@ context('RouterRadioService', function() {
   });
 
   specify('reports handled event failures once and preserves later driver failures and public rejections', async function() {
-    const { customReport, attempts } = reportingFixture();
+    const { browserReport, customReport, attempts } = reportingFixture();
     const navigateEvent = cy.spy(service, 'navigateEvent');
     const failure = new Error('event navigation failed');
     for (const event of ['schedule', 'default', 'workspace:two']) {
       const channel = Radio.channel('event-router');
       expect(channel.trigger(event), 'Radio stays synchronous').to.equal(channel);
       const attempt = attempts.at(-1);
-      attempt.info[eventNavigationReport].handled = {
-        error: failure,
-      };
+      const match = event === 'schedule' ?
+        {
+          name: 'schedule',
+        } :
+        null;
+      router.triggerMethod('route:error', failure, match, {
+        info: attempt.info,
+      });
       attempt.reject(failure);
       await navigateEvent.lastCall.returnValue;
     }
     expect(customReport).not.to.have.been.called;
+    expect(browserReport).to.have.been.calledThrice;
 
     const driver = service.navigateEvent('schedule');
     attempts.at(-1).reject(failure);
@@ -190,49 +201,51 @@ context('RouterRadioService', function() {
     const requested = Radio.request('router', 'navigate', 'schedule');
     const publicAttempt = attempts.at(-1);
     expect(requested).to.equal(publicAttempt.promise);
+    router.triggerMethod('route:error', failure, null, {
+      info: publicAttempt.info,
+    });
     publicAttempt.reject(failure);
     await requested.catch(error => expect(error).to.equal(failure));
+    expect(browserReport).to.have.callCount(4);
     expect(customReport).to.have.been.calledOnce;
   });
 
   specify('keeps concurrent event reports associated with their own attempts', async function() {
-    const { customReport, attempts } = reportingFixture();
+    const { browserReport, customReport, attempts } = reportingFixture();
     const failure = new Error('shared failure');
     const route = service.navigateEvent('schedule');
     const routeAttempt = attempts.at(-1);
     const driver = service.navigateEvent('schedule');
     const driverAttempt = attempts.at(-1);
-    routeAttempt.info[eventNavigationReport].handled = {
-      error: failure,
-    };
+    router.triggerMethod('route:error', failure, null, {
+      info: routeAttempt.info,
+    });
     driverAttempt.reject(failure);
     routeAttempt.reject(failure);
     await Promise.all([route, driver]);
     expect(customReport).to.have.been.calledOnceWithExactly(failure);
+    expect(browserReport).to.have.been.calledOnceWithExactly(failure);
     expect(Reflect.ownKeys(routeAttempt.info), 'the transient report token is released').to.deep.equal([]);
     expect(Reflect.ownKeys(driverAttempt.info), 'the driver token is released').to.deep.equal([]);
   });
 
-  specify('compares exact primitive failures and preserves unhandled and synchronous setup failures', async function() {
-    const { customReport, attempts } = reportingFixture();
+  specify('reports primitive route failures once and preserves driver and synchronous setup failures', async function() {
+    const { browserReport, customReport, attempts } = reportingFixture();
     for (const failure of [undefined, NaN]) {
       const finished = service.navigateEvent('schedule');
       const attempt = attempts.at(-1);
-      attempt.info[eventNavigationReport].handled = {
-        error: failure,
-      };
+      router.triggerMethod('route:error', failure, null, {
+        info: attempt.info,
+      });
       attempt.reject(failure);
       await finished;
     }
     expect(customReport).not.to.have.been.called;
 
-    const different = service.navigateEvent('schedule');
-    const differentAttempt = attempts.at(-1);
-    differentAttempt.info[eventNavigationReport].handled = {
-      error: NaN,
-    };
-    differentAttempt.reject(undefined);
-    await different;
+    expect(browserReport).to.have.been.calledTwice;
+    const driver = service.navigateEvent('schedule');
+    attempts.at(-1).reject(undefined);
+    await driver;
     expect(customReport).to.have.been.calledOnceWithExactly(undefined);
 
     const failure = new Error('route failed');
@@ -242,6 +255,26 @@ context('RouterRadioService', function() {
     attempt.reject(failure);
     await unreported;
     expect(customReport).to.have.been.calledTwice;
+    expect(customReport.lastCall.args[0]).to.equal(failure);
+
+    const reportingFailure = new Error('Browser reporter failed');
+    browserReport.callsFake(() => {
+      throw reportingFailure;
+    });
+    const fallback = service.navigateEvent('schedule');
+    const fallbackAttempt = attempts.at(-1);
+    let reportingThrown;
+    try {
+      router.triggerMethod('route:error', failure, null, {
+        info: fallbackAttempt.info,
+      });
+    } catch(error) {
+      reportingThrown = error;
+    }
+    expect(reportingThrown).to.equal(reportingFailure);
+    fallbackAttempt.reject(failure);
+    await fallback;
+    expect(customReport).to.have.been.calledThrice;
     expect(customReport.lastCall.args[0]).to.equal(failure);
 
     const setupFailure = new Error('setup failed');
@@ -259,6 +292,6 @@ context('RouterRadioService', function() {
     }
     expect(thrown).to.equal(setupFailure);
     expect(Reflect.ownKeys(setupInfo), 'failed setup releases its token').to.deep.equal(['entryTarget', 'status']);
-    expect(customReport).to.have.been.calledTwice;
+    expect(customReport).to.have.been.calledThrice;
   });
 });

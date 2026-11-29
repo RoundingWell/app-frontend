@@ -24,7 +24,7 @@ import 'js/entities-service';
 import AlertService from 'js/services/alert';
 import BootstrapService from 'js/services/bootstrap';
 import HistoryService from 'js/services/history';
-import RouterRadioService from 'js/services/router-radio';
+import RouterRadioService, { reportRouteError } from 'js/services/router-radio';
 import LastestListService from 'js/services/latest-list';
 import ModalService from 'js/services/modal';
 import PatientModalService from 'js/services/patient-modal';
@@ -142,6 +142,9 @@ const Application = App.extend({
     const isNotSetup = error === 'No workspaces found' || get(error, ['response', 'status']) === 403;
 
     if (!isNotSetup && this.getChildApp('error')?.isRunning()) {
+      // Prefer the rejected startup request over a later sibling's global event.
+      const status = get(error, ['response', 'status']);
+      if (status >= 500) this.getChildApp('error').showError(status);
       this.getView().getRegion('preloader').currentView.dismiss();
       return handleErrors(error).catch(reportedError => window.reportError(reportedError));
     }
@@ -171,9 +174,33 @@ const Application = App.extend({
   },
 
   startHistory() {
-    this.listenTo(router, 'route', trackRouteView);
-    new HistoryService();
-    new RouterRadioService();
+    this.listenTo(router, 'route', this.onRoute);
+    this.listenTo(router, 'route:error', this.onRouteError);
+    this.addChildApp('history', new HistoryService());
+    this.addChildApp('routerRadio', new RouterRadioService());
+  },
+
+  onRoute(match) {
+    trackRouteView(match);
+    if (this.getChildApp('error').routeTo(match)) {
+      this.getChildApp('appFrame').clearRoute();
+    }
+  },
+
+  onRouteError(error, match, context) {
+    const initialWorkspace = match?.initial && this.getChildApp('appFrame')?.initialWorkspace;
+    if (!initialWorkspace) {
+      reportRouteError(error, match, context);
+      return;
+    }
+    // Preserve the Router's rejection. Only the exact shared startup failure
+    // belongs to Root's startup reporter; independent route failures still report.
+    initialWorkspace.then(() => reportRouteError(error, match, context), startupError => {
+      if (!Object.is(startupError, error)) reportRouteError(error, match, context);
+    }).catch(reportingError => {
+      addError(error);
+      addError(reportingError);
+    });
   },
 });
 

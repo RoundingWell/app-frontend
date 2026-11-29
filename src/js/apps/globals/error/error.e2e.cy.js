@@ -5,10 +5,13 @@ import { getPatient } from 'support/api/patients';
 
 context('Global Error Page', function() {
   let releaseArea;
+  let releaseForms;
 
   afterEach(function() {
     releaseArea?.();
     releaseArea = null;
+    releaseForms?.();
+    releaseForms = null;
   });
 
   beforeEach(function() {
@@ -98,6 +101,7 @@ context('Global Error Page', function() {
 
   specify('workspace error', function() {
     const unhandled = [];
+    const requests = [];
     cy.on('uncaught:exception', () => {
       return false;
     });
@@ -112,6 +116,27 @@ context('Global Error Page', function() {
       });
     }).as('heldPatientAreaForWorkspaceError');
 
+    cy.intercept({
+      method: 'GET',
+      pathname: '/api/forms',
+    }, req => {
+      return new Cypress.Promise(resolve => {
+        releaseForms = () => {
+          releaseForms = null;
+          req.reply({
+            statusCode: 503,
+            body: {
+              errors: getErrors({
+                status: '503',
+                title: 'Later forms failure',
+              }),
+            },
+          });
+          resolve();
+        };
+      });
+    }).as('laterWorkspaceFormsFailure');
+
     cy
       .intercept('GET', '/api/states', {
         statusCode: 500,
@@ -121,10 +146,50 @@ context('Global Error Page', function() {
       .visit({
         noWait: true,
         onBeforeLoad(win) {
+          // Observe the actual service promises; do not replace app or fetch work.
+          Object.defineProperty(win, 'Radio', {
+            configurable: true,
+            set(Radio) {
+              Object.defineProperty(win, 'Radio', {
+                value: Radio,
+                writable: true,
+                configurable: true,
+              });
+              const request = Radio.request;
+              Radio.request = (channel, name, ...args) => {
+                const promise = request(channel, name, ...args);
+                if (channel === 'entities') {
+                  requests.push({
+                    name,
+                    promise,
+                  });
+                }
+                return promise;
+              };
+            },
+          });
           win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
         },
       })
       .wait('@routeStates');
+
+    cy.then(() => {
+      const request = requests.find(call => call.name === 'fetch:states:collection');
+      return Promise.allSettled([request.promise]).then(([outcome]) => {
+        expect(outcome.status).to.equal('rejected');
+        expect(outcome.reason.response.status, 'the startup request rejected with 500 first').to.equal(500);
+      });
+    });
+    cy.wrap(null).should(() => expect(releaseForms).to.be.a('function'));
+    cy.then(() => releaseForms());
+    cy.wait('@laterWorkspaceFormsFailure');
+    cy.then(() => {
+      const request = requests.find(call => call.name === 'fetch:forms:collection');
+      return Promise.allSettled([request.promise]).then(([outcome]) => {
+        expect(outcome.status).to.equal('rejected');
+        expect(outcome.reason.response.status, 'the later sibling rejected with 503').to.equal(503);
+      });
+    });
 
     cy.wrap(null).should(() => expect(releaseArea, 'the workspace failed before its feature chunk loads').to.be.a('function'));
     cy.then(() => releaseArea());
@@ -138,7 +203,7 @@ context('Global Error Page', function() {
     cy.get('@routeStates.all').should('have.length', 1);
     cy.window().then(win => {
       expect(win.router.getCurrent().name).to.equal('unknownError');
-      expect(unhandled, 'early error handoff remains observed').to.deep.equal([]);
+      expect(unhandled, 'the primary failure and later sibling remain observed').to.deep.equal([]);
     });
   });
 

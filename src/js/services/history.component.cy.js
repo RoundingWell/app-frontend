@@ -2,9 +2,9 @@ import { Radio } from 'marionette';
 import { testScope } from '@mnjs/test/cypress';
 
 import router from 'js/router';
-import AppFrameApp from 'js/apps/globals/app-frame/app-frame_app';
 
 import HistoryService from './history';
+import { reportRouteError } from './router-radio';
 
 async function verifyBackFailure(routeFailure) {
   const error = new Error('Back failed');
@@ -13,11 +13,8 @@ async function verifyBackFailure(routeFailure) {
   const customReport = cy.spy(console, 'error');
   cy.stub(router, 'canGoBack').returns(true);
   const back = cy.stub(router, 'back').returns(finished.promise);
-  const reporter = {
-    onRouteError: AppFrameApp.prototype.onRouteError,
-  };
-  router.on('route:error', reporter.onRouteError, reporter);
-  testScope().defer(() => router.off('route:error', reporter.onRouteError, reporter));
+  router.on('route:error', reportRouteError);
+  testScope().defer(() => router.off('route:error', reportRouteError));
 
   expect(Radio.request('history', 'go:back')).to.equal(undefined);
   expect(back).to.have.been.calledOnce;
