@@ -1,6 +1,16 @@
-import { getErrors } from 'helpers/json-api';
+import { getErrors, getRelationship } from 'helpers/json-api';
+
+import { getAction } from 'support/api/actions';
+import { getPatient } from 'support/api/patients';
 
 context('Global Error Page', function() {
+  let releaseArea;
+
+  afterEach(function() {
+    releaseArea?.();
+    releaseArea = null;
+  });
+
   beforeEach(function() {
     cy.routesForDefault();
   });
@@ -87,9 +97,20 @@ context('Global Error Page', function() {
   });
 
   specify('workspace error', function() {
+    const unhandled = [];
     cy.on('uncaught:exception', () => {
       return false;
     });
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.continue();
+          resolve();
+        };
+      });
+    }).as('heldPatientAreaForWorkspaceError');
 
     cy
       .intercept('GET', '/api/states', {
@@ -97,24 +118,58 @@ context('Global Error Page', function() {
         body: {},
       })
       .as('routeStates')
-      .visit({ noWait: true })
+      .visit({
+        noWait: true,
+        onBeforeLoad(win) {
+          win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
+        },
+      })
       .wait('@routeStates');
+
+    cy.wrap(null).should(() => expect(releaseArea, 'the workspace failed before its feature chunk loads').to.be.a('function'));
+    cy.then(() => releaseArea());
+    cy.wait('@heldPatientAreaForWorkspaceError');
 
     cy
       .get('.error-page')
       .should('contain', 'Error code: 500.');
+
+    cy.get('.startup__error').should('not.exist');
+    cy.get('@routeStates.all').should('have.length', 1);
+    cy.window().then(win => {
+      expect(win.router.getCurrent().name).to.equal('unknownError');
+      expect(unhandled, 'early error handoff remains observed').to.deep.equal([]);
+    });
   });
 
-  specify('500 error', function() {
+  specify('recovers from a workspace error and still reports a later patient startup failure', function() {
     const errorStub = cy.stub();
+    const patient = getPatient();
+    const action = getAction({
+      relationships: {
+        patient: getRelationship(patient),
+      },
+    });
 
-    cy.on('uncaught:exception', () => {
-      errorStub();
+    cy.on('uncaught:exception', error => {
+      errorStub(error);
 
       return false;
     });
 
     cy
+      .routesForPatientWorkflow()
+      .routePatient(fx => {
+        fx.data = patient;
+
+        return fx;
+      })
+      .routeActions(fx => {
+        fx.data = [action];
+        fx.included = [patient];
+
+        return fx;
+      })
       .intercept('GET', '/api/workspaces/**/clinicians*', {
         statusCode: 500,
         body: {},
@@ -126,7 +181,9 @@ context('Global Error Page', function() {
       .get('.error-page')
       .should('contain', 'Error code: 500.');
 
-    cy.routeStates();
+    cy
+      .routeStates()
+      .routeWorkspaceClinicians();
 
     cy
       .get('.error-page')
@@ -139,5 +196,52 @@ context('Global Error Page', function() {
       .then(() => {
         expect(errorStub).to.be.calledOnce;
       });
+
+    cy
+      .get('.worklist-list-page')
+      .should('be.visible');
+
+    cy
+      .get('.js-patient')
+      .first()
+      .click()
+      .wait('@routePatient');
+
+    cy
+      .intercept('GET', '/api/patients/*?*', {
+        statusCode: 422,
+        body: {
+          errors: getErrors({
+            status: '422',
+            title: 'Patient unavailable',
+          }),
+        },
+      })
+      .as('failedPatientStartup');
+
+    cy
+      .get('.patient-sidebar__name')
+      .click()
+      .wait('@failedPatientStartup');
+
+    cy.wrap(errorStub).should('have.callCount', 2);
+
+    cy.then(() => {
+      expect(errorStub.lastCall.args[0].message).to.contain('Error Status: 422');
+    });
+
+    cy
+      .get('.patient__context-trail')
+      .should('not.exist');
+
+    cy
+      .get('[data-worklists-region]')
+      .find('.app-nav__link[aria-label="Owned By"]')
+      .click()
+      .wait('@routeActions');
+
+    cy
+      .get('.worklist-list-page')
+      .should('be.visible');
   });
 });
