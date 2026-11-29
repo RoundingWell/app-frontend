@@ -95,8 +95,16 @@ service-worker precache; existing runtime script caching can retain it after use
 First offline use therefore requires a previously cached copy. Preserve
 shared/domain stylesheet order when changing area loads.
 
-Back destination failures retain their existing duplicate reporting limitation.
-Do not add global error-identity deduplication to conceal it.
+The main app starts its manual Datadog view before auth, then the Root Application
+forwards committed Router Matches before destination handlers fetch data. Both
+drivers use changed pathnames as view boundaries and stable route names for later
+views. Query, fragment and same-URL refreshes keep the current view. Committed
+legacy redirects retain their intermediate attribution, including failures.
+Persisted pageshow renews the view and coalesces a matching routed restoration.
+Shared forms retain automatic SDK tracking; PDF formservice initialization is
+unchanged. HistoryService's full-href Radio notifications remain independent.
+Query-only native URL context and Back destination duplicate reporting remain
+separate limitations. Do not mirror history or add global error deduplication.
 
 ## Tests
 

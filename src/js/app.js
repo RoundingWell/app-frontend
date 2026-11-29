@@ -2,7 +2,7 @@ import 'js/base/setup';
 import 'js/i18n';
 
 import { get } from 'underscore';
-import { addError } from 'js/datadog';
+import { addError, trackRouteView } from 'js/datadog';
 
 import 'scss/provider-core.scss';
 import 'scss/app-root.scss';
@@ -11,6 +11,7 @@ import initPlatform from 'js/utils/platform';
 import handleErrors from 'js/utils/handle-errors';
 
 import App from 'js/base/app';
+import router from 'js/router';
 import listenToUserActivity from 'js/utils/user-activity';
 
 import Datepicker from 'js/components/datepicker';
@@ -170,6 +171,7 @@ const Application = App.extend({
   },
 
   startHistory() {
+    this.listenTo(router, 'route', trackRouteView);
     new HistoryService();
     new RouterRadioService();
   },
