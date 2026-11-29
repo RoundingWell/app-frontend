@@ -44,7 +44,7 @@ context('HistoryService', function() {
     scope.own(new HistoryService());
   });
 
-  specify('closes route overlays after readiness or a committed failure', function() {
+  specify('closes route overlays at commit and keeps failure fallback without duplicate signals', function() {
     const change = cy.stub();
     cy.stub(window, 'reportError');
     Radio.channel('history').on('change:route', change);
@@ -62,6 +62,9 @@ context('HistoryService', function() {
     const match = {
       url: new URL('/failed-page', window.location.href),
     };
+    router.triggerMethod('route', match);
+    expect(change).to.have.been.calledOnceWithExactly('/failed-page');
+
     router.triggerMethod('route:error', error, match);
     expect(change).to.have.been.calledOnceWithExactly('/failed-page');
 
@@ -69,6 +72,14 @@ context('HistoryService', function() {
     expect(change).to.have.been.calledOnce;
 
     router.triggerMethod('route:ready', {
+      url: new URL('/ready-page', window.location.href),
+    });
+    expect(change).to.have.been.calledOnce;
+
+    router.triggerMethod('route', match);
+    expect(change).to.have.been.calledOnce;
+
+    router.triggerMethod('route:error', error, {
       url: new URL('/ready-page', window.location.href),
     });
     expect(change).to.have.callCount(2);

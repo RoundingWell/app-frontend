@@ -64,8 +64,9 @@ bridge still reports driver/setup failures that never reached route handling.
 The token is transient and never stored in browser history.
 
 HistoryService calls the shared Router directly for Back, with the caller's
-synchronous empty-history fallback. It observes completion and emits modal cleanup only
-once the changed page completes or reports a current committed failure. It
+synchronous empty-history fallback. It observes completion and emits modal cleanup
+when a changed URL commits, before awaiting destination readiness. Same-URL
+refreshes keep overlays, and committed errors retain a deduplicated fallback. It
 keeps no separate stack. LatestListService stores the committed list's name,
 parameters, query and transient options for Back to List.
 

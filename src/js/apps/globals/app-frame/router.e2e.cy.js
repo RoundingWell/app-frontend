@@ -18,6 +18,86 @@ context('named application routing', function() {
     if (pending) cy.then(() => pending);
   });
 
+  specify('dismisses an actionable modal at patient navigation commit before data is ready', function() {
+    const patient = getPatient();
+    const submitted = cy.stub();
+    const changes = [];
+
+    cy
+      .routesForDefault()
+      .routesForPatientWorkflow()
+      .visit();
+
+    cy.get('.worklist-list-page').should('be.visible');
+
+    cy.getRadio(Radio => {
+      Radio.channel('history').on('change:route', path => changes.push(path));
+      Radio.request('modal', 'show', {
+        headingText: 'Edit current worklist',
+        bodyHTML: '<input class="route-edit-input" aria-label="Worklist note">',
+        submitText: 'Save note',
+        onSubmit: submitted,
+      });
+    });
+
+    cy.get('.route-edit-input').type('Unsubmitted worklist note');
+    cy.get('.modal .js-submit').should('be.enabled');
+
+    cy.window().then(win => win.router.navigate('worklist', {
+      workspace: 'one',
+      worklistId: 'owned-by',
+    }).finished);
+
+    cy.get('.route-edit-input').should('have.value', 'Unsubmitted worklist note');
+    cy.then(() => expect(changes, 'same-URL refresh preserves the overlay').to.deep.equal([]));
+
+    cy.intercept({
+      method: 'GET',
+      pathname: `/api/patients/${ patient.id }`,
+    }, req => {
+      return new Cypress.Promise(resolve => {
+        releaseResponse = () => {
+          releaseResponse = null;
+          req.reply({
+            body: {
+              data: patient,
+              included: [],
+            },
+          });
+          resolve();
+        };
+      });
+    }).as('heldDestinationPatient');
+
+    cy.window().then(win => {
+      navigationReady = win.router.navigate('patient:workflow', {
+        workspace: 'one',
+        patientId: patient.id,
+      }).finished;
+    });
+
+    cy.wrap(null).should(() => {
+      expect(releaseResponse, 'destination patient data is held').to.be.a('function');
+    });
+
+    cy.location('pathname').should('equal', `/one/patient/${ patient.id }/workflow`);
+    cy.get('body').then($body => {
+      expect($body.find('.modal'), 'the committed handler has dismissed the outgoing modal').to.have.length(0);
+    });
+    cy.then(() => {
+      expect(submitted, 'the outgoing action cannot submit on the destination').not.to.have.been.called;
+      expect(changes, 'commit emits one route-change signal before readiness').to.deep.equal([
+        `/one/patient/${ patient.id }/workflow`,
+      ]);
+      releaseResponse();
+    });
+
+    cy.wait('@heldDestinationPatient');
+    cy.then(() => navigationReady);
+    cy.get('.patient__context-trail').should('be.visible');
+    cy.then(() => expect(changes, 'readiness does not emit another signal').to.have.length(1));
+  });
+
   specify('clears a non-patient area after a handled legacy failure without selecting patients', function() {
     const program = getProgram();
     const reports = [];
