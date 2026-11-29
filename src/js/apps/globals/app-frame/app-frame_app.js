@@ -84,7 +84,7 @@ export default App.extend({
       once: true,
     });
 
-    const areaTypes = (async() => {
+    const routingReady = (async() => {
       let types;
       try {
         types = this.areaTypes || await loadAreas();
@@ -115,7 +115,7 @@ export default App.extend({
       options: {
         ...this.shellOptions,
         workspace,
-        areaTypes,
+        routingReady,
       },
     }).catch(error => {
       this.workspaceStartupFailure = {
@@ -124,7 +124,7 @@ export default App.extend({
       throw error;
     });
     try {
-      await Promise.all([initialWorkspace, areaTypes]);
+      await Promise.all([initialWorkspace, routingReady]);
       signal.throwIfAborted();
     } finally {
       stopObserving();

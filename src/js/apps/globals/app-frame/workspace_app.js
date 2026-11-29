@@ -20,9 +20,9 @@ export default RouteApp.extend({
       signal,
     });
     // Fetch immediately while permitted area chunks load. Observe an early
-    // failure, but keep this selection pending until its route types are ready.
+    // failure until startup can present its narrow global error handoff.
     workspaceReady.catch(() => {});
-    const areaTypes = await options.areaTypes;
+    const areaTypes = await (options.routingReady ?? options.areaTypes);
     signal.throwIfAborted();
     await workspaceReady;
     signal.throwIfAborted();

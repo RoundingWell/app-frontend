@@ -35,11 +35,15 @@ still be pending. AppFrame observes the initial workspace selection and Router
 activation together. The initial selection's exact failure belongs to root
 startup; other navigation failures use browser error reporting.
 
-Workspace fetches overlap permitted feature imports. The shared area-types
-promise covers registration and routing activation, so the first route joins
-the initial workspace preparation. Fetch's existing global error event is held
-only during this startup interval and presented before workspace failure reaches
-root; aborted or failed imports discard that handoff.
+Workspace fetches overlap permitted feature imports. The startup-only
+`routingReady` promise resolves to the area types after area registration,
+Router activation and replay of the narrow startup error handoff, so the first
+route joins the initial workspace preparation. Later routes pass the prepared
+`areaTypes` directly and retain the same awaited checkpoint. Fetch's existing
+global error event is held only during this startup interval and presented before
+workspace failure reaches root; aborted or failed imports discard that handoff.
+Do not wait for initial-dispatch completion: an initial legacy lookup may still
+be pending. This handoff does not queue all pre-start navigation.
 
 Return required work from route handlers, including detail/sidebar completion.
 Keep match authority checks after awaited domain work. Handle mounted startup
