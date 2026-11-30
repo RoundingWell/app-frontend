@@ -31,7 +31,7 @@ const ItemView = View.extend({
     'click': 'click',
   },
   onClick() {
-    Radio.trigger('event-router', 'program:details', this.model.id);
+    Radio.request('router', 'navigate:event', 'program:details', { programId: this.model.id });
   },
 });
 

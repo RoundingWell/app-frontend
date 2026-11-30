@@ -101,7 +101,7 @@ export default RouteApp.extend({
 
     if (!clinician) {
       Radio.request('alert', 'show:error', notFound);
-      Radio.trigger('event-router', 'clinicians:all');
+      Radio.request('router', 'navigate:event', 'clinicians:all');
       return;
     }
 
@@ -109,7 +109,7 @@ export default RouteApp.extend({
 
     this.stopListening(sidebarApp, 'close');
     this.listenTo(sidebarApp, 'close', () => {
-      Radio.trigger('event-router', 'clinicians:all');
+      Radio.request('router', 'navigate:event', 'clinicians:all');
     });
 
     return Radio.request('sidebar', 'start', sidebarApp, { clinician });
@@ -129,7 +129,7 @@ export default RouteApp.extend({
         clinician.saveAll(clinicianClone.attributes)
           .then(() => {
             this.clinicians.add(clinician);
-            Radio.trigger('event-router', 'clinician', clinician.id);
+            Radio.request('router', 'navigate:event', 'clinician', { clinicianId: clinician.id });
             clinicianModal.destroy();
           })
           .catch(error => {

@@ -485,7 +485,7 @@ context('default routes', function() {
 
     cy.getRadio(Radio => {
       lateError = new Cypress.Promise(resolve => {
-        Radio.channel('event-router').once('unknownError', resolve);
+        Radio.channel('app-error').once('unknownError', resolve);
       });
     });
 

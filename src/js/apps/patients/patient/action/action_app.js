@@ -88,11 +88,14 @@ export default App.extend({
   },
   navigateAfterGone({ patient, flowId }, resource) {
     if (flowId && resource === 'action') {
-      Radio.trigger('event-router', 'patient:flow', patient.id, flowId);
+      Radio.request('router', 'navigate:event', 'patient:flow', {
+        patientId: patient.id,
+        flowId,
+      });
       return;
     }
 
-    Radio.trigger('event-router', 'patient:workflow', patient.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: patient.id });
   },
   onStart(app, options, [action, flow]) {
     this.patient = options.patient;
@@ -216,11 +219,14 @@ export default App.extend({
   },
   navigateAfterDelete() {
     if (this.flow) {
-      Radio.trigger('event-router', 'patient:flow', this.patient.id, this.flow.id);
+      Radio.request('router', 'navigate:event', 'patient:flow', {
+        patientId: this.patient.id,
+        flowId: this.flow.id,
+      });
       return;
     }
 
-    Radio.trigger('event-router', 'patient:workflow', this.patient.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.patient.id });
   },
   getFlowName() {
     return this.flow && this.flow.get('name');

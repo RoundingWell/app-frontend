@@ -21,8 +21,7 @@ const dashboardsNav = new Backbone.Model({
     icon: 'gauge',
     classes: 'app-nav__link-icon',
   }],
-  event: 'dashboards:all',
-  eventArgs: [],
+  routeName: 'dashboards:all',
 });
 
 const whatsNewMenu = new Backbone.Collection([{
@@ -40,7 +39,7 @@ const adminNavMenu = new Backbone.Collection([
       type: 'far',
       icon: 'screwdriver-wrench',
     },
-    event: 'programs:all',
+    routeName: 'programs:all',
   },
   {
     id: 'CliniciansApp',
@@ -49,7 +48,7 @@ const adminNavMenu = new Backbone.Collection([
       type: 'far',
       icon: 'users-gear',
     },
-    event: 'clinicians:all',
+    routeName: 'clinicians:all',
   },
 ]);
 
@@ -61,8 +60,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'user',
       classes: 'app-nav__link-icon app-nav__link-icon--compact',
     }],
-    event: 'worklist',
-    eventArgs: ['owned-by'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'owned-by' },
   },
   {
     text: i18n.patientsAppNav.schedule,
@@ -71,8 +70,7 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'calendar-star',
       classes: 'app-nav__link-icon app-nav__link-icon--compact',
     }],
-    event: 'schedule',
-    eventArgs: [],
+    routeName: 'schedule',
   },
   {
     text: i18n.patientsAppNav.sharedBy,
@@ -81,8 +79,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'users',
       classes: 'app-nav__link-icon',
     }],
-    event: 'worklist',
-    eventArgs: ['shared-by'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'shared-by' },
   },
   {
     text: i18n.patientsAppNav.newPastDay,
@@ -98,8 +96,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--one',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['new-past-day'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'new-past-day' },
   },
   {
     text: i18n.patientsAppNav.updatedPastThree,
@@ -115,8 +113,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--three',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['updated-past-three-days'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'updated-past-three-days' },
   },
   {
     text: i18n.patientsAppNav.doneLastThirty,
@@ -132,8 +130,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--zero',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['done-last-thirty-days'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'done-last-thirty-days' },
   },
 ]);
 
@@ -247,8 +245,8 @@ export default App.extend({
 
     return patientsAppWorkflowsNav.find(model => {
       return (
-        model.get('event') === routeName
-        && model.get('eventArgs')?.[0] === worklistId
+        model.get('routeName') === routeName
+        && model.get('routeParams')?.worklistId === worklistId
       );
     });
   },
@@ -426,7 +424,8 @@ export default App.extend({
           id: workspace.id,
           text: workspace.get('name'),
           icon: { type: 'far', icon: 'window' },
-          event: `workspace:${ workspace.get('slug') }`,
+          routeName: 'workspace',
+          routeParams: { workspace: workspace.get('slug') },
         };
       }),
     );

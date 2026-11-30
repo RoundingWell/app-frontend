@@ -35,7 +35,10 @@ const RecentInteractionsItemView = View.extend({
   ui: { interaction: '.js-interaction' },
   triggers: { 'click @ui.interaction': 'click:interaction' },
   onClickInteraction() {
-    Radio.trigger('event-router', 'patient:interaction', this.getOption('patientId'), this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:interaction', {
+      patientId: this.getOption('patientId'),
+      interactionId: this.model.id,
+    });
   },
   getTitle() {
     const group = this.model.getChannelGroup();
@@ -94,7 +97,7 @@ const RecentInteractionsView = View.extend({
   ui: { all: '.js-all' },
   triggers: { 'click @ui.all': 'click:all' },
   onClickAll() {
-    Radio.trigger('event-router', 'patient:interactions', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:interactions', { patientId: this.model.id });
   },
   showLoading() {
     this.showChildView('content', new InteractionsLoadingView({ compact: true }));

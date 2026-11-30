@@ -21,7 +21,7 @@ const ContextTrailView = View.extend({
     'click .js-back': 'click:back',
   },
   onClickBack() {
-    Radio.trigger('event-router', 'dashboards:all');
+    Radio.request('router', 'navigate:event', 'dashboards:all');
   },
 });
 

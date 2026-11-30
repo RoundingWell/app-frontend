@@ -82,11 +82,22 @@ const ActionItemView = View.extend({
   },
   navigateToAction(entryTarget) {
     if (this.flow) {
-      Radio.trigger('event-router', 'patient:flow:action', this.model.getPatient().id, this.flow.id, this.model.id, entryTarget);
+      Radio.request('router', 'navigate:event', 'patient:flow:action', {
+        patientId: this.model.getPatient().id,
+        flowId: this.flow.id,
+        actionId: this.model.id,
+      }, {
+        info: { entryTarget },
+      });
       return;
     }
 
-    Radio.trigger('event-router', 'patient:action', this.model.getPatient().id, this.model.id, entryTarget);
+    Radio.request('router', 'navigate:event', 'patient:action', {
+      patientId: this.model.getPatient().id,
+      actionId: this.model.id,
+    }, {
+      info: { entryTarget },
+    });
   },
   onClickSurface() {
     this.navigateToAction();
@@ -97,7 +108,11 @@ const ActionItemView = View.extend({
   },
   onClickFlow(event) {
     event.stopImmediatePropagation();
-    Radio.trigger('event-router', 'patient:flow:focus', this.model.getPatient().id, this.flow.id, this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:flow:focus', {
+      patientId: this.model.getPatient().id,
+      flowId: this.flow.id,
+      actionId: this.model.id,
+    });
   },
   onClickPrimary(event) {
     event.stopImmediatePropagation();

@@ -113,8 +113,7 @@ belong to this application.
   Feature Applications declare their routes and mounted children. AppFrame owns
   session registration and workspace activation; WorkspaceApp owns area and sidebar
   cleanup. Handlers return required presentation readiness and retain domain error policy.
-  Existing positional `event-router` calls forward through RouterRadioService
-  until the separate named-parameter caller migration.
+  Request app navigation with named route parameters through the `router` channel.
   See `src/js/base/routing.md` and the installed `node_modules/@mnjs/router`
   documentation for the application and package contracts.
 - Ownership entrypoint: `src/js/app.js` owns the `#root` Region, RootView, and

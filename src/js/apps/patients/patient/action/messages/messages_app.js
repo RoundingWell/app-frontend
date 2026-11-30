@@ -111,7 +111,7 @@ export default App.extend({
     this.getRegion().focus();
   },
   onClickInteractions() {
-    Radio.trigger('event-router', 'patient:interactions', this.patient.id);
+    Radio.request('router', 'navigate:event', 'patient:interactions', { patientId: this.patient.id });
   },
   onClickOlder() {
     this.loadOlder(signal => {

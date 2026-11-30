@@ -54,8 +54,8 @@ const ScheduleApp = App.extend({
     });
   },
   onBeforeStart() {
-    this.stopListening(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
-    this.listenTo(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
+    this.stopListening(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
+    this.listenTo(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
     this.initListState();
 
     const view = this.setView(new LayoutView({ model: this.getState() }));
@@ -83,7 +83,7 @@ const ScheduleApp = App.extend({
     }).catch(addError);
   },
   onStop() {
-    this.stopListening(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
+    this.stopListening(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
   },
   onBeforeDestroy() {
     this.filterState?.setFiltersCount.cancel();

@@ -15,6 +15,6 @@ export default RouteApp.extend({
   },
   handleRouteError(error, match, { phase }) {
     if (phase !== 'start') throw error;
-    Radio.trigger('event-router', 'unknownError', error?.response?.status);
+    Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });

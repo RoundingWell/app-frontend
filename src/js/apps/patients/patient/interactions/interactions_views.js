@@ -248,7 +248,7 @@ const InteractionsPageView = View.extend({
     this.triggerMethod('select:date', dayjs().format('YYYY-MM-DD'));
   },
   onClickWorkflow() {
-    Radio.trigger('event-router', 'patient:workflow', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.model.id });
   },
   onFilterClick(event) {
     this.triggerMethod('change:filter', event.delegateTarget.dataset.filter);

@@ -75,7 +75,7 @@ export default RouteApp.extend({
         region: this.getView().getRegion('content'),
       },
     }).catch(error => {
-      Radio.trigger('event-router', 'unknownError', error?.response?.status);
+      Radio.request('app', 'show:unknownError', error?.response?.status);
     });
   },
 
