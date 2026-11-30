@@ -5,6 +5,7 @@
       <strong>{{ senderName }}</strong> <span class="messaging-card__meta">{{#if isAutoReply}}{{ @intl.patients.shared.messaging.messageCardView.viaSmsAutoReply }}{{else}}{{ @intl.patients.shared.interactions.interactionItemView.viaSms }}{{/if}} •
         {{#if (isValue sendStatus "sending")}}{{ @intl.patients.shared.messaging.messageCardView.sending }}
         {{else if (isValue sendStatus "failed")}}{{ @intl.patients.shared.messaging.messageCardView.notSent }}
+        {{else if isAutoReply}}<time datetime="{{ timestamp }}">{{formatDateTime timestamp "TIME"}}</time>
         {{else if deliveryFailure}}{{ @intl.patients.shared.messaging.messageCardView.notDelivered }} <time datetime="{{ timestamp }}">{{formatDateTime timestamp "TIME"}}</time>
         {{else if isScheduled}}{{ @intl.patients.shared.messaging.messageCardView.scheduled }} <time datetime="{{ timestamp }}">{{formatDateTime timestamp "AT_TIME"}}</time>
         {{else}}<time datetime="{{ timestamp }}">{{formatDateTime timestamp "TIME"}}</time>{{/if}}

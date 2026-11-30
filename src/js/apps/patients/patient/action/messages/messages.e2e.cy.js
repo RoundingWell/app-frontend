@@ -180,7 +180,7 @@ context('patient action messages', function() {
     const outbound = getText({ sortAt: getDayTs(1, 9, 30), body: 'A nurse will call you today.', action: testAction, author: clinician });
     const followUp = getText({ sortAt: getDayTs(1, 9, 45), body: 'Around noon.', action: testAction, author: clinician });
     const fromOrganization = getText({ sortAt: getDayTs(1, 10), body: 'Reply STOP to opt out.', action: testAction });
-    const autoReply = getText({ sortAt: getDayTs(1, 10, 1), body: 'We see your message.', action: testAction });
+    const autoReply = getText({ sortAt: getDayTs(1, 10, 1), status: 'failed', failureReason: { code: 'RECIPIENT_NOT_REACHABLE' }, body: 'We see your message.', action: testAction });
     autoReply.attributes.reason = 'auto_reply';
     const organization = getText({ sortAt: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
     const failures = [
@@ -308,7 +308,14 @@ context('patient action messages', function() {
       .contains('.messaging-card', 'We see your message.')
       .should('have.class', 'messaging-card--auto-reply')
       .and('not.have.class', 'messaging-card--continuation')
-      .and('contain', 'Cypress Clinic via SMS auto-reply');
+      .and('contain', 'Cypress Clinic via SMS auto-reply •')
+      .find('.messaging-card__meta')
+      .should('not.contain', 'Not delivered');
+
+    cy
+      .contains('.messaging-card', 'We see your message.')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
 
     cy
       .contains('.messaging-card', 'Around noon.')
