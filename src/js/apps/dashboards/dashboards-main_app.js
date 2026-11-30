@@ -14,38 +14,23 @@ export default RouteApp.extend({
   routes: {
     'dashboards': {
       name: 'dashboards:all',
-      handler: 'showAll',
+      select: 'dashboardsAll',
       meta: {
         isList: true,
       },
     },
     'dashboards/:dashboardId': {
       name: 'dashboard',
-      handler: 'showDashboard',
+      select: 'dashboard',
     },
   },
-  showAll(match) {
-    return this.switchTo('dashboardsAll', {
-      signal: match.signal,
-      restart: true,
-      options: {
-        region: this.getRegion(),
-      },
-    }).catch(error => {
-      Radio.trigger('event-router', 'unknownError', error?.response?.status);
-    });
-  },
-  showDashboard(match) {
-    return this.switchTo('dashboard', {
-      signal: match.signal,
-      restart: true,
-      options: {
-        region: this.getRegion(),
-        dashboardId: match.params.dashboardId,
-      },
-    }).catch(() => {
+  handleRouteError(error, match, { phase, target }) {
+    if (phase !== 'start') throw error;
+    if (target === 'dashboard') {
       Radio.request('alert', 'show:error', intl.dashboards.dashboardApp.notFound);
       Radio.trigger('event-router', 'dashboards:all');
-    });
+      return;
+    }
+    Radio.trigger('event-router', 'unknownError', error?.response?.status);
   },
 });

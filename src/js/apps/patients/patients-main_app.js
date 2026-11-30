@@ -80,7 +80,7 @@ export default RouteApp.extend({
     },
     'schedule': {
       name: 'schedule',
-      handler: 'showSchedule',
+      select: 'schedule',
       meta: {
         isList: true,
       },
@@ -135,7 +135,6 @@ export default RouteApp.extend({
   },
 
   showWorklist(match) {
-    Radio.trigger('dialer', 'change:currentPatientId', null);
     const { worklistId } = match.params;
 
     return this.switchTo(WORKLISTS[worklistId], {
@@ -149,25 +148,18 @@ export default RouteApp.extend({
     }).catch(handleErrors);
   },
 
-  showSchedule(match) {
-    Radio.trigger('dialer', 'change:currentPatientId', null);
-    return this.switchTo('schedule', {
-      signal: match.signal,
-      restart: true,
-      options: {
-        region: this.getRegion(),
-      },
-    }).catch(handleErrors);
-  },
-
   onBeforeRoute(match) {
+    if (match.name === 'schedule' || match.name === 'worklist') {
+      Radio.trigger('dialer', 'change:currentPatientId', null);
+      return;
+    }
     if (match.params.patientId) Radio.trigger('dialer', 'change:currentPatientId', match.params.patientId);
   },
 
   // The fetch layer presents every failure other than a removed patient
-  handleRouteError(error, match, { phase }) {
+  handleRouteError(error, match, { phase, target }) {
     if (phase !== 'start') throw error;
-    if (isGone(error)) {
+    if (target !== 'schedule' && isGone(error)) {
       Radio.trigger('event-router', 'notFound');
       return;
     }
