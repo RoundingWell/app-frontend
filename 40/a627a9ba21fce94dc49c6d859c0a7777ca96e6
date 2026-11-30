@@ -1,0 +1,28 @@
+src/js/app.js
+  h_0f06c286dda36f 28,121,124,175-176
+src/js/apps/globals/app-frame/app-frame_app.js
+  h_0f06c286dda36f 101-102,125-128,136-137,150-151
+src/js/apps/globals/app-frame/workspace_app.js
+  h_0f06c286dda36f 36,39-46
+src/js/apps/globals/nav/nav_app.js
+  h_0f06c286dda36f 229-230,232,245,251
+src/js/base/routing.md
+  h_0f06c286dda36f 17-23,69-70,98-99
+src/js/services/router-radio.js
+  h_0f06c286dda36f 1
+src/js/services/workspace.component.cy.js
+  h_0f06c286dda36f 1-31
+src/js/services/workspace.js
+  h_0f06c286dda36f 12,25-26,36,51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "40a627a9ba21fce94dc49c6d859c0a7777ca96e6",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
