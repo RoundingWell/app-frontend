@@ -58,14 +58,10 @@ export default RouteApp.extend({
   },
 
   childApps: {
-    content: RouteApp.extend({
-      childApps: {
-        workflow: WorkflowPageApp,
-        flow: FlowPageApp,
-        action: ActionApp,
-        form: FormApp,
-      },
-    }),
+    workflow: WorkflowPageApp,
+    flow: FlowPageApp,
+    action: ActionApp,
+    form: FormApp,
     interactions: InteractionsPageApp,
     patientSidebar: PatientSidebarApp,
   },
@@ -88,14 +84,8 @@ export default RouteApp.extend({
     Radio.request('nav', 'setMinimized', false);
   },
 
-  async prepareStart({ patientId }, { signal }) {
-    const patient = await Radio.request('entities', 'fetch:patients:model', patientId, {
-      signal,
-    });
-    signal.throwIfAborted();
-    await this.getChildApp('content').start();
-    signal.throwIfAborted();
-    return patient;
+  prepareStart({ patientId }, { signal }) {
+    return Radio.request('entities', 'fetch:patients:model', patientId, { signal });
   },
 
   onStart(app, options, patient) {
@@ -191,8 +181,7 @@ export default RouteApp.extend({
   },
 
   startContent(appName, options, signal) {
-    const content = this.getChildApp('content');
-    const pageApp = appName === 'interactions' ? this.getChildApp(appName) : content.getChildApp(appName);
+    const pageApp = this.getChildApp(appName);
 
     this.stopListening(undefined, 'context:change', this.updateContextTrail);
 
@@ -221,7 +210,7 @@ export default RouteApp.extend({
 
     this.stopInteractions();
 
-    return content.switchTo(appName, {
+    return this.switchTo(appName, {
       signal,
       restart: true,
       options: startOptions,
@@ -232,9 +221,9 @@ export default RouteApp.extend({
   },
   // The feed owns its loading/error shell and restarts itself, so the host
   // retains it through initial request supersession and recoverable failures
-  // instead of selecting it through the outlet.
+  // instead of selecting it with switchTo().
   startInteractions(interactionsApp, options) {
-    this.getChildApp('content').clear();
+    this.clear();
     this.isInteractionsSelected = true;
 
     // The shell is ready immediately; the feed owns its requests and retries.
