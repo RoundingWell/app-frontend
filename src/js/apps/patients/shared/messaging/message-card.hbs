@@ -2,7 +2,7 @@
 <div class="messaging-card__content">
   <div class="messaging-card__headline">
     <div class="messaging-card__sender">
-      <strong>{{ senderName }}</strong> <span class="messaging-card__meta">{{ @intl.patients.shared.interactions.interactionItemView.viaSms }} •
+      <strong>{{ senderName }}</strong> <span class="messaging-card__meta">{{#if isAutoReply}}{{ @intl.patients.shared.messaging.messageCardView.viaSmsAutoReply }}{{else}}{{ @intl.patients.shared.interactions.interactionItemView.viaSms }}{{/if}} •
         {{#if (isValue sendStatus "sending")}}{{ @intl.patients.shared.messaging.messageCardView.sending }}
         {{else if (isValue sendStatus "failed")}}{{ @intl.patients.shared.messaging.messageCardView.notSent }}
         {{else if deliveryFailure}}{{ @intl.patients.shared.messaging.messageCardView.notDelivered }} <time datetime="{{ timestamp }}">{{formatDateTime timestamp "TIME"}}</time>

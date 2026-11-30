@@ -1,6 +1,6 @@
 import { Radio, View } from 'marionette';
 
-import { getMessageFailure, getMessageSender, getSendStatus } from './message-display';
+import { getMessageFailure, getMessageSender, getSendStatus, isAutoReply } from './message-display';
 
 import MessageCardTemplate from './message-card.hbs';
 
@@ -23,6 +23,7 @@ const MessageCardView = View.extend({
     return {
       senderName: getMessageSender(this.model, this.getOption('patient')),
       isScheduled: this.model.get('status') === 'scheduled',
+      isAutoReply: isAutoReply(this.model),
       sendStatus: getSendStatus(this.model),
       deliveryFailure: getMessageFailure(this.model),
       timestamp: this.model.get('sort_at'),
@@ -45,6 +46,7 @@ const MessageCardView = View.extend({
   },
   onRender() {
     this.el.classList.toggle('messaging-card--scheduled', this.model.get('status') === 'scheduled');
+    this.el.classList.toggle('messaging-card--auto-reply', isAutoReply(this.model));
   },
   // The fade-in runs once; later renders must not replay it.
   onAnimationEnd() {

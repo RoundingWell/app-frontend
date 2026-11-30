@@ -21,6 +21,11 @@ export function getMessageFailure(model) {
   return { reason: FAILURE_REASONS[model.get('failure_reason')?.code] };
 }
 
+// Automatic replies (BE `reason: auto_reply`) show muted and never group with other texts.
+export function isAutoReply(model) {
+  return model.get('reason') === 'auto_reply';
+}
+
 export function getSendStatus(model) {
   return model.get('send_status') || (model.get('status') === 'queued' ? 'sending' : undefined);
 }

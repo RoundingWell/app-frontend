@@ -180,6 +180,8 @@ context('patient action messages', function() {
     const outbound = getText({ sortAt: getDayTs(1, 9, 30), body: 'A nurse will call you today.', action: testAction, author: clinician });
     const followUp = getText({ sortAt: getDayTs(1, 9, 45), body: 'Around noon.', action: testAction, author: clinician });
     const fromOrganization = getText({ sortAt: getDayTs(1, 10), body: 'Reply STOP to opt out.', action: testAction });
+    const autoReply = getText({ sortAt: getDayTs(1, 10, 1), body: 'We see your message.', action: testAction });
+    autoReply.attributes.reason = 'auto_reply';
     const organization = getText({ sortAt: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
     const failures = [
       ['not_opted_in', 'Patient opted out of texts.'],
@@ -210,7 +212,7 @@ context('patient action messages', function() {
     });
 
     routeOrganizationMessaging(true);
-    routeMessageAction([inbound, outbound, followUp, fromOrganization, todayText, organization, long, ...undelivered, inFlow, actionless, scheduled, otherScheduled, draft], testAction, testMessaging, [email, call]);
+    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, ...undelivered, inFlow, actionless, scheduled, otherScheduled, draft], testAction, testMessaging, [email, call]);
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -229,7 +231,7 @@ context('patient action messages', function() {
       .and('not.contain', 'Unsent draft')
       .and('not.contain', 'Emailed discharge papers')
       .find('.messaging-card')
-      .should('have.length', 13);
+      .should('have.length', 14);
 
     cy
       .get('.patient-action__title')
@@ -280,7 +282,7 @@ context('patient action messages', function() {
     cy
       .contains('.messaging-history__day', getDateLabel(inbound.attributes.sort_at))
       .find('.messaging-card')
-      .should('have.length', 4);
+      .should('have.length', 5);
 
     cy
       .contains('.messaging-card', 'Can someone call me about my foot?')
@@ -301,6 +303,17 @@ context('patient action messages', function() {
       .contains('.messaging-card', 'Reply STOP to opt out.')
       .should('not.have.class', 'messaging-card--continuation')
       .and('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'We see your message.')
+      .should('have.class', 'messaging-card--auto-reply')
+      .and('not.have.class', 'messaging-card--continuation')
+      .and('contain', 'Cypress Clinic via SMS auto-reply');
+
+    cy
+      .contains('.messaging-card', 'Around noon.')
+      .should('not.have.class', 'messaging-card--auto-reply')
+      .and('contain', 'via SMS •');
 
     cy
       .contains('.messaging-card', 'Long text start.')
