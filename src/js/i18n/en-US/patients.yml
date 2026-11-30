@@ -301,8 +301,10 @@ careOptsFrontend:
           loadError: Interactions could not be loaded.
       messaging:
         composerView:
+          doNotContact: Do Not Contact
           heading: New Message
           notOptedIn: '{name} hasn''t opted in to texts.'
+          optedOut: '{name} opted out of texts.'
           placeholder: Write a message to {name}…
           send: Send
           to: To

@@ -96,6 +96,7 @@ context('patient action messages', function() {
 
   const testMessaging = { status: 'opted_in', phone: '+16155550190', source: 'form' };
   const optedOut = { status: 'opted_out', phone: '+16155550190', source: 'form' };
+  const doNotContact = { status: 'dnc', phone: '+16155550190', source: 'form' };
 
   const clinician = getClinician({ attributes: { name: 'Jessica Davenport' } });
 
@@ -897,7 +898,7 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-input')
       .should('have.value', '')
-      .and('have.attr', 'placeholder', 'Omar hasn\'t opted in to texts.');
+      .and('have.attr', 'placeholder', 'Omar opted out of texts.');
 
     routeMessageAction([]);
 
@@ -1692,7 +1693,7 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-input')
       .should('be.disabled')
-      .and('have.attr', 'placeholder', 'Omar hasn\'t opted in to texts.');
+      .and('have.attr', 'placeholder', 'Omar opted out of texts.');
 
     cy
       .get('.messaging-composer')
@@ -1702,6 +1703,18 @@ context('patient action messages', function() {
     cy
       .get('.messaging-composer')
       .should('not.contain', 'To Omar Porter');
+
+    routeMessageAction([], testAction, doNotContact, [call]);
+
+    cy
+      .reload()
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.attr', 'placeholder', 'Do Not Contact');
 
     routeMessageAction([], testAction, null, [call]);
 
