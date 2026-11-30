@@ -18,9 +18,22 @@ export function compareMessages(left, right) {
   return String(left.id).localeCompare(String(right.id));
 }
 
+function setFrame({ attributes, action, author }) {
+  this.set({ ...attributes, _action: action, _author: author });
+}
+
 const _Model = BaseModel.extend({
   writableAttributes: WRITABLE_ATTRIBUTES,
   type: TYPE,
+  messages: {
+    // Each frame carries the whole message.
+    ResourceCreated: setFrame,
+    StateChanged: setFrame,
+    MetadataUpdated: setFrame,
+    ResourceDeleted() {
+      this.destroy({ isDeleted: true });
+    },
+  },
   urlRoot() {
     if (!this.isNew()) return '/api/messages';
 

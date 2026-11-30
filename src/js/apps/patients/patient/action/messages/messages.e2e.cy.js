@@ -151,12 +151,25 @@ context('patient action messages', function() {
       .routeFlowActivity();
   }
 
-  function sendTextWs(category, text, attributes = {}, patient = testPatient) {
+  // Builds the frame when it's sent, from the text as the server has it then.
+  function sendTextWs(category, getFrameText, patient = testPatient) {
     cy
-      .sendWs({
-        category,
-        resource: { type: 'interactions', id: text.id },
-        payload: { patient: { type: 'patients', id: patient.id }, attributes },
+      .then(() => {
+        const text = _.isFunction(getFrameText) ? getFrameText() : getFrameText;
+        const action = text.relationships.action.data;
+        const payload = { action };
+
+        if (category !== 'ResourceDeleted') {
+          payload.author = text.relationships.author.data;
+          payload.attributes = { ...text.attributes };
+        }
+
+        cy
+          .sendWs({
+            category,
+            resource: { type: 'messages', id: text.id },
+            payload: { patient: { type: 'patients', id: patient.id }, ...payload },
+          });
       });
   }
 
@@ -570,7 +583,7 @@ context('patient action messages', function() {
         _.last(texts).attributes.status = 'sent';
       });
 
-    sendTextWs('InteractionCompleted', getText({}), { occurred_at: dayjs().format() });
+    sendTextWs('StateChanged', () => _.last(texts));
 
     cy
       .contains('.messaging-card', 'Tuesday at 2 works.')
@@ -647,7 +660,7 @@ context('patient action messages', function() {
       .click()
       .should('be.disabled');
 
-    sendTextWs('ResourceCreated', getText({ direction: 'inbound' }), { channel: 'message', direction: 'inbound' });
+    sendTextWs('ResourceCreated', getText({ direction: 'inbound' }));
 
     cy
       .get('.patient__context-trail')
@@ -957,7 +970,7 @@ context('patient action messages', function() {
         if (isNewestMessagesRequest(req)) req.alias = 'routeRefresh';
       });
 
-    sendTextWs('ResourceCreated', getText({}), { channel: 'message', direction: 'outbound' });
+    sendTextWs('StateChanged', getText({}));
 
     cy
       .wait('@routeRefresh')
@@ -966,7 +979,7 @@ context('patient action messages', function() {
       });
 
     // A second refresh shows its text only after the first one has been applied.
-    sendTextWs('ResourceCreated', getText({}), { channel: 'message', direction: 'outbound' });
+    sendTextWs('StateChanged', getText({}));
 
     cy
       .get('.messaging-history .messaging-card')
@@ -1085,7 +1098,7 @@ context('patient action messages', function() {
         _.last(texts).attributes.status = 'sent';
       });
 
-    sendTextWs('InteractionCompleted', getText({}), { occurred_at: dayjs().format() });
+    sendTextWs('StateChanged', () => _.last(texts));
 
     cy
       .contains('.messaging-card', 'Sent while jumping')
@@ -1145,7 +1158,6 @@ context('patient action messages', function() {
     const nextReply = getText({ direction: 'inbound', sortAt: dayjs().add(3, 'minute').format(), body: 'Hello?' });
     const otherPatient = getPatient();
     const texts = [oldest, ...fillers, sent, mistake, scheduled];
-    const created = { channel: 'message', direction: 'inbound' };
     let newestRequests = 0;
     let newestFails = false;
     let holdNewest;
@@ -1218,14 +1230,14 @@ context('patient action messages', function() {
       .contains('.messaging-card', 'Wrong patient, sorry.')
       .should('have.class', 'messaging-card--continuation');
 
-    // Each update is saved on the server first, so the load it starts returns it.
+    // Each update is saved on the server first, so a load it starts returns it.
     cy
       .then(() => {
         sent.attributes.status = 'failed';
         sent.attributes.failure_reason = { code: 'RECIPIENT_NOT_REACHABLE' };
       });
 
-    sendTextWs('MetadataUpdated', sent, { metadata: { failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } } });
+    sendTextWs('StateChanged', sent);
 
     cy
       .contains('.messaging-card', 'Wrong patient, sorry.')
@@ -1246,7 +1258,7 @@ context('patient action messages', function() {
         scheduled.attributes.sort_at = getDayTs(0, 0, 1);
       });
 
-    sendTextWs('InteractionCompleted', scheduled, { occurred_at: getDayTs(0, 0, 1) });
+    sendTextWs('StateChanged', scheduled);
 
     cy
       .contains('.messaging-card', 'Monthly check-in')
@@ -1261,7 +1273,23 @@ context('patient action messages', function() {
 
     cy
       .get('.messaging-history')
-      .should('not.contain', getDateLabel('2099-11-20T15:00:00Z'));
+      .should('not.contain', getDateLabel('2099-11-20T15:00:00Z'))
+      .then(() => {
+        scheduled.relationships.action = getRelationship(otherAction);
+      });
+
+    sendTextWs('MetadataUpdated', scheduled);
+
+    cy
+      .contains('.messaging-card', 'Monthly check-in')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Message Nov 1');
+
+    cy
+      .get('.messaging-history')
+      .should(() => {
+        expect(newestRequests).to.equal(2);
+      });
 
     cy
       .then(() => {
@@ -1280,12 +1308,17 @@ context('patient action messages', function() {
         texts.push(firstReply);
       });
 
-    // Texts for another patient and calls don't load texts; the request count below checks it.
-    sendTextWs('ResourceCreated', getText({}), created, otherPatient);
+    // Another patient's texts and interaction frames don't load texts; the request count below checks it.
+    sendTextWs('ResourceCreated', getText({ direction: 'inbound' }), otherPatient);
 
-    sendTextWs('ResourceCreated', getText({}), { channel: 'voice', direction: 'inbound' });
+    cy
+      .sendWs({
+        category: 'ResourceCreated',
+        resource: { type: 'interactions', id: firstReply.id },
+        payload: { patient: { type: 'patients', id: testPatient.id }, attributes: { channel: 'message', direction: 'inbound' } },
+      });
 
-    sendTextWs('ResourceCreated', firstReply, created);
+    sendTextWs('ResourceCreated', firstReply);
 
     cy
       .get('.messaging-history')
@@ -1300,7 +1333,7 @@ context('patient action messages', function() {
         });
       });
 
-    sendTextWs('ResourceCreated', secondReply, created);
+    sendTextWs('ResourceCreated', secondReply);
 
     cy
       .then(() => held)
@@ -1311,7 +1344,7 @@ context('patient action messages', function() {
       });
 
     // These arrive while the held load is open; one more load follows it.
-    sendTextWs('ResourceCreated', thirdReply, created);
+    sendTextWs('ResourceCreated', thirdReply);
 
     sendTextWs('ResourceDeleted', sent);
 
@@ -1344,8 +1377,8 @@ context('patient action messages', function() {
       .and('not.contain', 'Wrong patient, sorry.')
       .and('not.contain', 'See you Tuesday.')
       .then(() => {
-        // The first visit, one per update above, the held load, and the load after it.
-        expect(newestRequests).to.equal(7);
+        // The first visit, the moved text, the first reply, the held load, and the load after it.
+        expect(newestRequests).to.equal(5);
       });
 
     cy
@@ -1364,11 +1397,19 @@ context('patient action messages', function() {
         texts.push(lastReply);
       });
 
-    sendTextWs('ResourceCreated', lastReply, created);
+    sendTextWs('ResourceCreated', lastReply);
 
     cy
       .contains('.messaging-card', 'Tuesday at 2 works.')
       .should('contain', 'Sending…')
+      .then(() => {
+        _.find(texts, text => text.attributes.body === 'Tuesday at 2 works.').attributes.status = 'sent';
+      });
+
+    // The job queue can send the text before the POST responds.
+    sendTextWs('StateChanged', () => _.find(texts, text => text.attributes.body === 'Tuesday at 2 works.'));
+
+    cy
       .then(() => releaseSend());
 
     cy
@@ -1381,12 +1422,7 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .find('.messaging-card:contains("Tuesday at 2 works.")')
-      .should('have.length', 1)
-      .then(() => {
-        _.find(texts, text => text.attributes.body === 'Tuesday at 2 works.').attributes.status = 'sent';
-      });
-
-    sendTextWs('InteractionCompleted', getText({}), { occurred_at: dayjs().format() });
+      .should('have.length', 1);
 
     cy
       .contains('.messaging-card', 'Tuesday at 2 works.')
@@ -1396,7 +1432,7 @@ context('patient action messages', function() {
         texts.push(lostReply);
       });
 
-    sendTextWs('ResourceCreated', lostReply, created);
+    sendTextWs('ResourceCreated', lostReply);
 
     cy
       .wait('@routeNewestMessagesError')
@@ -1405,14 +1441,26 @@ context('patient action messages', function() {
         texts.push(nextReply);
       });
 
-    sendTextWs('ResourceCreated', nextReply, created);
+    sendTextWs('ResourceCreated', nextReply);
 
     cy
       .get('.messaging-history')
       .find('.messaging-card')
       .should('have.length', 30)
       .last()
-      .should('contain', 'Hello?');
+      .should('contain', 'Hello?')
+      .then(() => {
+        texts.splice(texts.indexOf(oldest), 1);
+      });
+
+    // A deleted text older than the newest page leaves too.
+    sendTextWs('ResourceDeleted', oldest);
+
+    cy
+      .get('.messaging-history')
+      .should('not.contain', 'Oldest text')
+      .find('.messaging-card')
+      .should('have.length', 29);
   });
 
   specify('leaving while new messages load', function() {
@@ -1443,7 +1491,7 @@ context('patient action messages', function() {
       })
       .as('routeNewestMessages');
 
-    sendTextWs('ResourceCreated', reply, { channel: 'message', direction: 'inbound' });
+    sendTextWs('ResourceCreated', reply);
 
     cy
       .get('.patient__context-trail')

@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { contains, difference, filter, some, uniq } from 'underscore';
+import { contains, difference, filter, some, uniq, without } from 'underscore';
 import { Radio } from 'marionette';
 
 import { addError } from 'js/datadog';
@@ -60,7 +60,7 @@ export default App.extend({
     } else {
       this.window = initial;
 
-      this.listenTo(Radio.channel('ws'), 'message:interactions', this.onInteractionMessage);
+      this.listenTo(Radio.channel('ws'), 'message:messages', this.onMessageFrame);
 
       const draft = composer && createComposerDraft({
         patientId: patient.id,
@@ -153,9 +153,21 @@ export default App.extend({
 
     if (isSent || this.hasNewerPending) this.loadNewer();
   },
-  onInteractionMessage({ category, payload }) {
+  onMessageFrame({ category, payload }, model) {
     if (payload.patient?.id !== this.patient.id) return;
-    if (category === 'ResourceCreated' && payload.attributes.channel !== 'message') return;
+
+    const isShown = contains(this.window.models, model);
+
+    if (category === 'ResourceDeleted') {
+      if (isShown) this.showModels(without(this.window.models, model));
+      return;
+    }
+
+    // The frame already updated the shown text; a new or moved text needs its action and author loaded.
+    if (category === 'StateChanged' && isShown) {
+      this.showModels(this.window.models);
+      return;
+    }
 
     this.loadNewer();
   },
@@ -201,6 +213,6 @@ export default App.extend({
     this.newerController = null;
     this.hasNewerPending = false;
 
-    this.stopListening(Radio.channel('ws'), 'message:interactions', this.onInteractionMessage);
+    this.stopListening(Radio.channel('ws'), 'message:messages', this.onMessageFrame);
   },
 });
