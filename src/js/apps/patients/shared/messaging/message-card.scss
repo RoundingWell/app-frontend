@@ -116,6 +116,27 @@
   box-shadow: none;
 }
 
+.messaging-card--auto-reply {
+  font-size: 12px;
+  line-height: 16px;
+
+  .messaging-card__marker {
+    background: none;
+    color: var(--color-text-secondary);
+  }
+
+  .messaging-card__headline {
+    margin-bottom: 0;
+  }
+
+  .messaging-card__bubble {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+
 .messaging-card__body {
   margin: 0;
   overflow-wrap: anywhere;

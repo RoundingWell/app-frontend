@@ -316,6 +316,7 @@ careOptsFrontend:
           sendError: Message could not be sent.
           sending: Sending…
           showMore: Show more
+          viaSmsAutoReply: via SMS auto-reply
       widgets:
         recentInteractionsViews:
           interactionsTab: Interactions

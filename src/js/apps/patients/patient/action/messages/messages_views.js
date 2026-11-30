@@ -11,7 +11,7 @@ import i18n from 'js/i18n';
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import ComposerView from 'js/apps/patients/shared/messaging/composer_view';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
-import { getMessageFailure, getMessageSender, getSendStatus } from 'js/apps/patients/shared/messaging/message-display';
+import { getMessageFailure, getMessageSender, getSendStatus, isAutoReply } from 'js/apps/patients/shared/messaging/message-display';
 
 import LayoutTemplate from './layout.hbs';
 
@@ -32,7 +32,7 @@ const DayMessagesView = CollectionView.extend({
   updateGrouping() {
     const patient = this.getOption('patient');
     const keys = this.collection.map(model => {
-      if (model.get('status') === 'scheduled') return false;
+      if (model.get('status') === 'scheduled' || isAutoReply(model)) return false;
 
       return [model.get('direction'), getMessageSender(model, patient), model.get('_action')?.id];
     });
