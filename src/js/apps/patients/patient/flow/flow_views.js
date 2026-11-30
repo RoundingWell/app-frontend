@@ -17,7 +17,6 @@ import { CheckView, StateComponent, CardOwnerComponent, CardDueView, CardTimeCom
 import SharedSelectAllView from 'js/apps/patients/shared/components/select-all_view';
 import { FlowStateComponent, OwnerComponent as FlowOwnerComponent } from 'js/apps/patients/shared/flows_views';
 import { ReadOnlyStateView, ReadOnlyOwnerView, ReadOnlyDueDateView, ReadOnlyDueTimeView } from 'js/apps/patients/shared/read-only_views';
-import { canShowMessages } from 'js/apps/patients/shared/messaging/availability';
 import ActionItemTemplate from './action-item.hbs';
 import HeaderTemplate from './header.hbs';
 import LayoutTemplate from './layout.hbs';
@@ -202,7 +201,7 @@ const ActionItemView = View.extend({
       hasForm: this.model.getForm(),
       attachmentCount: this.model.getFiles().length,
       commentCount: this.model.commentCount(),
-      hasMessages: canShowMessages(this.model),
+      hasMessages: this.model.canHaveMessages(),
       messageCount: this.model.messageCount(),
     };
   },

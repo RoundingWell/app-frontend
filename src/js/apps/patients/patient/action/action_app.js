@@ -16,7 +16,6 @@ import ActivityApp from 'js/apps/patients/patient/action/action-activity_app';
 import AttachmentsApp from 'js/apps/patients/patient/action/action-attachments_app';
 import MessagesApp from 'js/apps/patients/patient/action/messages/messages_app';
 import FormApp from 'js/apps/patients/patient/form/form_app';
-import { canShowMessages } from 'js/apps/patients/shared/messaging/availability';
 
 export default App.extend({
   childApps: {
@@ -278,13 +277,13 @@ export default App.extend({
       action: this.action,
       patient: this.patient,
       focusOnLoad: initialSection === 'comments',
-      excludeTexts: canShowMessages(this.action),
+      excludeTexts: this.action.canHaveMessages(),
     }).catch(addError);
 
     return activityApp;
   },
   startMessages(initialSection) {
-    if (!canShowMessages(this.action)) return;
+    if (!this.action.canHaveMessages()) return;
 
     this.getChildApp('messages').start({
       region: this.getView().getRegion('messages'),
