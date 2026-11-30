@@ -16,7 +16,6 @@ import stopEventPropagation from 'js/utils/stop-event-propagation';
 import { ListPageFiltersButtonView, ListPageView } from 'js/apps/patients/shared/list-page';
 import { TitleOwnerDroplist } from 'js/apps/patients/shared/list_views';
 import { CheckView, DetailsTooltip } from 'js/apps/patients/shared/actions_views';
-import { canShowMessages } from 'js/apps/patients/shared/messaging/availability';
 import SelectAllView from 'js/apps/patients/shared/components/select-all_view';
 import DayItemTemplate from './day-item.hbs';
 import DayListTemplate from './day-list.hbs';
@@ -197,7 +196,7 @@ const DayItemView = View.extend({
       flowName,
       commentCount,
       hasContext: !!(flowName || commentCount),
-      hasMessages: canShowMessages(this.model),
+      hasMessages: this.model.canHaveMessages(),
       messageCount: this.model.messageCount(),
     };
   },
