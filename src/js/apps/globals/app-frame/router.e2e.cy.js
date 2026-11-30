@@ -417,69 +417,22 @@ context('named application routing', function() {
     cy.get('.worklist-list-page').should('be.visible');
   });
 
-  specify('observes workspace startup failure while the initial legacy lookup still owns routing', function() {
-    const unhandledRejections = [];
-    let lookupStarted;
-    const lookupPending = new Cypress.Promise(resolve => {
-      lookupStarted = resolve;
-    });
-
-    // Record rejected Promises explicitly so the controlled break fails at the
-    // assertion rather than letting Cypress terminate before recovery renders.
-    cy.on('uncaught:exception', (error, runnable, promise) => {
-      if (promise) return false;
-    });
-
-    cy.intercept('GET', '/api/states', req => {
-      return lookupPending.then(() => req.reply({
-        statusCode: 403,
-        body: {
-          errors: getErrors({
-            status: '403',
-            title: 'Forbidden',
-          }),
-        },
-      }));
+  specify('shows Account Setup on a legacy link when workspace preparation fails', function() {
+    const lookup = cy.spy();
+    cy.intercept('GET', '/api/states', {
+      statusCode: 403,
+      body: { errors: getErrors({ status: '403', title: 'Forbidden' }) },
     }).as('failedInitialWorkspace');
-
     cy.intercept('GET', '/api/flows/pending-startup*', req => {
-      return new Cypress.Promise(resolve => {
-        releaseResponse = () => {
-          releaseResponse = null;
-          req.reply({
-            statusCode: 410,
-            body: {
-              errors: getErrors({
-                status: '410',
-                title: 'Not Found',
-              }),
-            },
-          });
-          resolve();
-        };
-        lookupStarted();
-      });
-    }).as('pendingInitialLegacyFlow');
+      lookup();
+      req.reply({ statusCode: 410 });
+    });
 
-    cy.visit('/flow/pending-startup', {
-      noWait: true,
-      onBeforeLoad(win) {
-        win.addEventListener('unhandledrejection', event => unhandledRejections.push(event.reason));
-      },
-    }).wait('@failedInitialWorkspace');
+    cy.visit('/flow/pending-startup', { noWait: true }).wait('@failedInitialWorkspace');
 
     cy.get('.account-setup').should('be.visible').and('contain', 'Your account is not set up yet.');
     cy.location('pathname').should('equal', '/one/flow/pending-startup');
     cy.get('.startup__error').should('not.exist');
-
-    cy.then(() => releaseResponse());
-    cy.wait('@pendingInitialLegacyFlow');
-    cy.window().then(win => win.router.getInitialDispatch()).its('status').should('equal', 'cancelled');
-    cy.location('pathname').should('equal', '/404');
-    cy.window().then(win => win.navigation.transition?.finished);
-
-    cy.get('.account-setup').should('be.visible');
-    cy.get('.startup__error').should('not.exist');
-    cy.then(() => expect(unhandledRejections, 'both startup rejection paths are observed').to.deep.equal([]));
+    cy.then(() => expect(lookup, 'no legacy request on a blocked workspace').not.to.have.been.called);
   });
 });

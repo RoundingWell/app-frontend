@@ -242,12 +242,12 @@ export default App.extend({
     });
     this.getView()?.finishHoverMotion();
   },
-  findNavItem(event, worklistId) {
-    if (event === 'dashboards:all') return dashboardsNav;
+  findNavItem(routeName, worklistId) {
+    if (routeName === 'dashboards:all') return dashboardsNav;
 
     return patientsAppWorkflowsNav.find(model => {
       return (
-        model.get('event') === event
+        model.get('event') === routeName
         && model.get('eventArgs')[0] === worklistId
       );
     });

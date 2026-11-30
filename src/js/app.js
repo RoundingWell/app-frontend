@@ -8,7 +8,6 @@ import 'scss/provider-core.scss';
 import 'scss/app-root.scss';
 
 import initPlatform from 'js/utils/platform';
-import handleErrors from 'js/utils/handle-errors';
 
 import App from 'js/base/app';
 import router from 'js/router';
@@ -140,14 +139,6 @@ const Application = App.extend({
   showStartFailure(error) {
     const isNotSetup = error === 'No workspaces found' || get(error, ['response', 'status']) === 403;
 
-    if (!isNotSetup && this.getChildApp('error')?.isRunning()) {
-      // Prefer the rejected startup request over a later sibling's global event.
-      const status = get(error, ['response', 'status']);
-      if (status >= 500) this.getChildApp('error').showError(status);
-      this.getView().getRegion('preloader').currentView.dismiss();
-      return handleErrors(error).catch(reportedError => window.reportError(reportedError));
-    }
-
     addError(get(error, 'responseData', error));
 
     if (isNotSetup) {
@@ -175,7 +166,7 @@ const Application = App.extend({
   startRoutingServices() {
     this.addChildApp('latestList', new LatestListService());
     this.listenTo(router, 'route', this.onRoute);
-    this.listenTo(router, 'route:error', this.onRouteError);
+    this.listenTo(router, 'route:error', reportRouteError);
     this.addChildApp('history', new HistoryService());
     this.addChildApp('routerRadio', new RouterRadioService());
   },
@@ -185,22 +176,6 @@ const Application = App.extend({
     if (this.getChildApp('error').routeTo(match)) {
       this.getChildApp('appFrame').clearRoute();
     }
-  },
-
-  onRouteError(error, match, context) {
-    const initialWorkspace = match?.initial && this.getChildApp('appFrame')?.initialWorkspace;
-    if (!initialWorkspace) {
-      reportRouteError(error, match, context);
-      return;
-    }
-    // Preserve the Router's rejection. Only the exact shared startup failure
-    // belongs to Root's startup reporter; independent route failures still report.
-    initialWorkspace.then(() => reportRouteError(error, match, context), startupError => {
-      if (!Object.is(startupError, error)) reportRouteError(error, match, context);
-    }).catch(reportingError => {
-      addError(error);
-      addError(reportingError);
-    });
   },
 });
 

@@ -12,16 +12,13 @@ export default RouteApp.extend({
   async prepareStart(options, { signal }) {
     // These apps capture workspace-specific stores and filters at construction.
     each(this.areaTypes, (AreaApp, name) => this.removeChildApp(name));
-    const workspaceReady = Radio.request('workspace', 'fetch', {
-      workspace: options.workspace,
-      signal,
-    });
-    // Fetch immediately while permitted area chunks load. Observe an early
-    // failure until startup can present its narrow global error handoff.
-    workspaceReady.catch(() => {});
-    const areaTypes = await (options.routingReady ?? options.areaTypes);
-    signal.throwIfAborted();
-    await workspaceReady;
+    const [areaTypes] = await Promise.all([
+      options.areaTypes,
+      Radio.request('workspace', 'fetch', {
+        workspace: options.workspace,
+        signal,
+      }),
+    ]);
     signal.throwIfAborted();
     await this.getChildApp('sidebar').start({
       region: options.sidebarRegion,

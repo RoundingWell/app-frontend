@@ -40,25 +40,16 @@ entrypoint loads its polyfill before importing the app. Browsers with native
 `URLPattern` and formservice do not request it. The other shared router APIs
 are not polyfilled.
 
-Workspace preparation must run while an initial legacy resource lookup may
-still be pending. AppFrame observes the initial workspace selection and Router
-activation together. Initial Matches share that exact selection promise and keep
-its rejection. Root owns its startup failure; independent navigation failures
-use the routing reporter.
+Workspace data and permitted area imports load in parallel. AppFrame activates
+the initial workspace before registering area routes and starting the Router.
+The first Match reuses the running workspace by key, and legacy redirects do
+not delay application startup once routing is active.
 
-Workspace fetches overlap permitted feature imports. The startup-only
-`routingReady` promise resolves to the area types after area registration,
-Router activation and replay of the narrow startup error handoff, so the first
-route joins the initial workspace preparation. Later routes pass the prepared
-`areaTypes` directly and retain the same awaited checkpoint. Fetch's existing
-global error event is held only during this startup interval and presented before
-workspace failure reaches root; aborted or failed imports discard that handoff.
-Cached data can fulfill a workspace request while its background refresh still
-fails, so this handoff also preserves those errors. When startup itself rejects
-with a 5xx response, Root presents that response's status rather than a later
-sibling event's status.
-Do not wait for initial-dispatch completion: an initial legacy lookup may still
-be pending. This handoff does not queue all pre-start navigation.
+Root presents an initial startup failure at the current URL using Account Setup
+for 403 or Startup Retry otherwise. It does not start routing after a failed
+preparation. Normal route failures keep their route or operation's error policy.
+For cached reads, a background 5xx does not replace usable data with a global
+error page. Cold reads and authentication handling are unchanged.
 
 Return required work from route handlers, including detail/sidebar completion.
 Keep match authority checks after awaited domain work. Handle mounted startup
@@ -86,9 +77,8 @@ manual focus/scroll because Views own pane focus and scrolling.
 completion promise. `navigate:event` observes fire-and-forget rejection using a
 per-call reporting function. Root delegates routed errors to that function; the
 completion observer handles failures that never reached routing. The function is
-transient and never stored in browser history. Root observes the actual initial
-workspace promise to leave its exact failure with startup reporting, preserving
-the Router's rejection and reporting independent failures normally.
+transient and never stored in browser history. Startup failures never enter
+the route error reporter.
 
 HistoryService calls the shared Router directly for Back, with the caller's
 synchronous empty-history fallback. It observes completion and emits modal cleanup

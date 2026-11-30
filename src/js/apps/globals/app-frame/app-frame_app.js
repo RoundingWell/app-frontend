@@ -40,77 +40,38 @@ export default App.extend({
     await workspaces.start();
     signal.throwIfAborted();
 
-    const eventRouter = Radio.channel('event-router');
-    let earlyError;
-    const captureError = status => {
-      if (!router.isRunning()) {
-        earlyError = {
-          status,
-        };
-      }
-    };
-    const stopCapturing = () => this.stopListening(eventRouter, 'unknownError', captureError);
-    let earlyNavigation;
-    const onRouterStart = () => {
-      stopCapturing();
-      if (earlyError) {
-        earlyNavigation = Radio.request('router', 'navigate:event', 'unknownError', {}, {
-          info: earlyError,
-        });
-      }
-    };
-    const stopObserving = () => {
-      stopCapturing();
-      this.stopListening(router, 'start', onRouterStart);
-    };
-    this.listenTo(eventRouter, 'unknownError', captureError);
-    this.listenToOnce(router, 'start', onRouterStart);
-    signal.addEventListener('abort', stopObserving, {
-      once: true,
-    });
-
-    const routingReady = (async() => {
-      let types;
-      try {
-        types = await (this.areaTypes || loadAreas());
-      } catch(error) {
-        workspaces.stop();
-        throw error;
-      }
+    const workspace = Radio.request('workspace', 'current');
+    const areaTypes = this.areaTypes || loadAreas();
+    try {
+      const [types] = await Promise.all([areaTypes, this.startWorkspace(workspace, signal, areaTypes)]);
       signal.throwIfAborted();
       this.areaTypes = types;
-      this.unmountAreas ||= router.mount(areaRoutes(types), {
-        parent: 'workspace',
-        controller: this,
-        owner: this,
-      });
+    } catch(error) {
+      workspaces.stop();
+      throw error;
+    }
 
-      // Fetch's existing error event may precede routing during parallel loads.
-      // Replay only this startup handoff, before workspace failure reaches root.
-      await router.start();
-      await earlyNavigation;
-      signal.throwIfAborted();
-      return types;
-    })();
-    const workspace = Radio.request('workspace', 'current');
-    this.initialWorkspace = workspaces.switchTo('workspace', {
+    this.unmountAreas ||= router.mount(areaRoutes(this.areaTypes), {
+      parent: 'workspace',
+      controller: this,
+      owner: this,
+    });
+    await router.start();
+    signal.throwIfAborted();
+  },
+  startWorkspace(workspace, signal, areaTypes = this.areaTypes) {
+    return this.getChildApp('workspaces').switchTo('workspace', {
       key: {
         workspace: workspace.id,
       },
+      signal,
       options: {
-        region: options.contentRegion,
-        sidebarRegion: options.sidebarRegion,
+        region: this.shellOptions.contentRegion,
+        sidebarRegion: this.shellOptions.sidebarRegion,
         workspace,
-        routingReady,
+        areaTypes,
       },
     });
-    try {
-      await Promise.all([this.initialWorkspace, routingReady]);
-      signal.throwIfAborted();
-    } finally {
-      stopObserving();
-      signal.removeEventListener('abort', stopObserving);
-    }
   },
   onStart() {
     // Workspace prerequisites are ready even when the engine leaves an initial
@@ -122,28 +83,11 @@ export default App.extend({
   },
   async routeTo(match) {
     const previous = Radio.request('workspace', 'current');
-    const { workspace: slug } = match.params;
-    const workspace = slug ? Radio.request('workspace', 'select', slug) : previous;
+    const workspace = Radio.request('workspace', 'select', match.params.workspace);
     const nav = this.getChildApp('nav');
     if (previous !== workspace) nav.refreshWorkspace();
 
-    const selection = {
-      key: {
-        workspace: workspace.id,
-      },
-      signal: match.signal,
-      options: {
-        region: this.shellOptions.contentRegion,
-        sidebarRegion: this.shellOptions.sidebarRegion,
-        workspace,
-        areaTypes: this.areaTypes,
-      },
-    };
-    // Initial routing shares startup's selection, including a legacy lookup
-    // that completes after workspace startup has settled. Keep its raw rejection.
-    const workspaceApp = await (match.initial ?
-      this.initialWorkspace :
-      this.getChildApp('workspaces').switchTo('workspace', selection));
+    const workspaceApp = await this.startWorkspace(workspace, match.signal);
     if (!workspaceApp || match.signal.aborted) return;
     if (match.meta.clearArea) return workspaceApp.clearRoute();
 

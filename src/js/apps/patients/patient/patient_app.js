@@ -78,7 +78,6 @@ export default RouteApp.extend({
 
   onStop() {
     if (this.patient) Radio.request('ws', 'subscribe', []);
-    this.isInteractionsSelected = false;
     if (this.layoutState) this.stopListening(this.layoutState);
     this.stopListening(undefined, 'context:change', this.updateContextTrail);
     Radio.request('nav', 'setMinimized', false);
@@ -130,8 +129,11 @@ export default RouteApp.extend({
   showInteraction(match) {
     const { interactionId } = match.params;
 
-    if (this.isInteractionsSelected) {
-      this.getChildApp('interactions').navigateToInteraction(interactionId);
+    const interactionsApp = this.getChildApp('interactions');
+    const interactionsView = interactionsApp.getView();
+
+    if (interactionsView && this.getView().getRegion('content').currentView === interactionsView) {
+      interactionsApp.navigateToInteraction(interactionId);
       return;
     }
 
@@ -208,7 +210,7 @@ export default RouteApp.extend({
 
     if (appName === 'interactions') return this.startInteractions(pageApp, startOptions);
 
-    this.stopInteractions();
+    this.getChildApp('interactions').stop();
 
     return this.switchTo(appName, {
       signal,
@@ -224,14 +226,9 @@ export default RouteApp.extend({
   // instead of selecting it with switchTo().
   startInteractions(interactionsApp, options) {
     this.clear();
-    this.isInteractionsSelected = true;
 
     // The shell is ready immediately; the feed owns its requests and retries.
     interactionsApp.start(options).catch(error => this.handleContentStartFailure(interactionsApp, options, error));
-  },
-  stopInteractions() {
-    this.isInteractionsSelected = false;
-    this.getChildApp('interactions').stop();
   },
   handleContentStartFailure(pageApp, options, error) {
     if (!pageApp.handleStartFailure) return handleErrors(error);

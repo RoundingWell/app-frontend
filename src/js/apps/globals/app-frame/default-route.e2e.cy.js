@@ -34,7 +34,7 @@ context('default routes', function() {
     }
   });
 
-  specify('fetches workspace data while a permitted area chunk is held and shares initial readiness', function() {
+  specify('loads workspace data and feature code in parallel before showing the first worklist', function() {
     let workspaceRequests = 0;
 
     cy.intercept('GET', '**/*patients-main_app-*.js', req => {
@@ -72,24 +72,19 @@ context('default routes', function() {
       expect(workspaceRequests, 'workspace fetch starts before the chunk is released').to.equal(1);
     });
 
-    cy.window().then(win => expect(win.router.hasRoute('worklist')).to.equal(false));
     cy.get('.startup').should('have.attr', 'aria-busy', 'true');
     cy.then(() => releaseArea());
     cy.wait('@heldPatientArea');
 
-    cy.window().should(win => {
-      expect(win.router.getCurrent()?.name, 'routing starts while workspace data remains held').to.equal('worklist');
-    });
-    cy.then(() => {
-      expect(workspaceRequests, 'the routed selection joins the initial workspace fetch').to.equal(1);
-      releaseWorkspace();
-    });
+    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
+    cy.get('.worklist-list-page').should('not.exist');
+    cy.then(() => releaseWorkspace());
     cy.wait('@heldInitialWorkspace');
     cy.get('.worklist-list-page').should('be.visible');
-    cy.then(() => expect(workspaceRequests, 'ready selection still used one workspace fetch').to.equal(1));
+    cy.then(() => expect(workspaceRequests, 'the first worklist used one workspace fetch').to.equal(1));
   });
 
-  specify('observes an early workspace failure when the permitted area import also fails', function() {
+  specify('preserves Account Setup when a feature import fails later', function() {
     const unhandled = [];
     cy.on('uncaught:exception', (error, runnable, promise) => {
       if (promise) return false;
@@ -124,14 +119,38 @@ context('default routes', function() {
 
     cy.wait('@failedWorkspaceBeforeArea');
     cy.wrap(null).should(() => expect(releaseArea).to.be.a('function'));
+    cy.get('.account-setup').should('be.visible').and('contain', 'Your account is not set up yet.');
     cy.then(() => releaseArea());
     cy.wait('@failedPatientArea');
-    cy.get('.startup__error').should('be.visible').and('contain', 'We couldn\'t load your workspace');
-    cy.get('.startup__retry').should('be.enabled');
-    cy.window().then(win => {
-      expect(win.router.isRunning(), 'a failed import never activates routing').to.equal(false);
-      expect(unhandled, 'both concurrent failures are observed').to.deep.equal([]);
-    });
+    cy.get('.account-setup').should('be.visible');
+    cy.get('.startup__error').should('not.exist');
+    cy.then(() => expect(unhandled, 'both concurrent failures are observed').to.deep.equal([]));
+  });
+
+  specify('keeps startup Retry when workspace requests fail in succession', function() {
+    cy.intercept('GET', '/api/forms*', req => {
+      return new Cypress.Promise(resolve => {
+        releaseWorkspace = () => {
+          releaseWorkspace = null;
+          req.reply({ statusCode: 503 });
+          resolve();
+        };
+      });
+    }).as('lateWorkspaceFailure');
+    cy.intercept('GET', '/api/states', {
+      statusCode: 500,
+      body: { errors: getErrors({ status: '500' }) },
+    }).as('firstWorkspaceFailure');
+
+    cy.routesForDefault().visit('/worklist/owned-by', { noWait: true });
+    cy.wait('@firstWorkspaceFailure');
+    cy.get('.startup__retry').should('be.visible').and('be.enabled');
+    cy.wrap(null).should(() => expect(releaseWorkspace).to.be.a('function'));
+    cy.then(() => releaseWorkspace());
+    cy.wait('@lateWorkspaceFailure');
+    cy.get('.startup__retry').should('be.visible').and('be.enabled');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+    cy.get('.error-page').should('not.exist');
   });
 
   specify('default route', function() {
