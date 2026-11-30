@@ -21,9 +21,12 @@ const DEPLOYABLE_STATUSES = new Set([
 // Content-hashed bundles never change for a given URL, so they can be cached
 // forever. The rollout shell (index.html, sw.js, appconfig.json) and every
 // stable-named asset must revalidate so a deploy is never masked by a stale
-// browser/CDN copy.
+// browser/CDN copy. HTML documents and appconfig.json are never stored at all
+// (pen test finding PR255013): `no-cache` still lets shared caches keep a copy.
 const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const REVALIDATE_CACHE_CONTROL = 'no-cache';
+const NO_STORE_CACHE_CONTROL = 'no-store';
+const NO_STORE_PATTERN = /(?:\.html|^appconfig\.json)$/;
 // Vite emits `<name>-<hash>.<ext>` (hashes may contain - or _), date-prefixed
 // for entry/chunk JS and under assets/ for CSS. Match that trailing hash only.
 const HASHED_ASSET_PATTERN = /-[a-zA-Z0-9_-]{8,}\.(?:js|css)$/;
@@ -206,6 +209,8 @@ function isSharedRuntimeAsset(assetPath) {
  */
 export function cacheControlFor(key) {
   const assetPath = key.replace(/^\//, '');
+
+  if (NO_STORE_PATTERN.test(assetPath)) return NO_STORE_CACHE_CONTROL;
 
   if (isSharedRuntimeAsset(assetPath)) return REVALIDATE_CACHE_CONTROL;
 
