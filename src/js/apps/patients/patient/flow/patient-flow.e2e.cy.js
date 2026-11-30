@@ -635,6 +635,14 @@ context('patient flow page', function() {
     cy.location('search').should('equal', '');
     cy.location('hash').should('equal', '');
 
+    cy.window().then(win => {
+      let request;
+      expect(() => {
+        request = win.Radio.request('entities', 'fetch:flows:model', testFlow.id);
+      }).not.to.throw();
+      return request;
+    }).its('id').should('equal', testFlow.id);
+
     cy
       .get('.patient-flow__action-item .js-action-surface')
       .click(5, 5)
