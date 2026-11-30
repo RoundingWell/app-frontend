@@ -70,6 +70,7 @@ export default App.extend({
       this.showView(new MessagesView({
         window: initial,
         patient,
+        action,
         phone: this.phone,
         viewport,
         currentActionId: action.id,
