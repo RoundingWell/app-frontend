@@ -439,6 +439,7 @@ context('patient action messages', function() {
     let sendFails = true;
     let releaseSend;
     let notSentCard;
+    let composer;
     const send = new Cypress.Promise(resolve => {
       releaseSend = resolve;
     });
@@ -611,6 +612,80 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-send')
       .should('be.disabled');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .type('One more thing.');
+
+    cy
+      .intercept('PATCH', `/api/actions/${ testAction.id }`, {
+        statusCode: 204,
+        body: {},
+      })
+      .as('routePatchAction');
+
+    cy
+      .get('.messaging-composer')
+      .then($composer => {
+        composer = $composer[0];
+      });
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('To Do')
+      .click();
+
+    cy
+      .get('.picklist')
+      .contains('In Progress')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .get('.messaging-composer')
+      .should($composer => {
+        expect($composer[0]).to.equal(composer);
+      });
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('In Progress')
+      .click();
+
+    cy
+      .get('.picklist')
+      .find('.js-picklist-item')
+      .contains('Done')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .get('.messaging-history')
+      .find('.messaging-composer')
+      .should('not.exist');
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('Done')
+      .click();
+
+    cy
+      .get('.picklist')
+      .contains('To Do')
+      .click();
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('have.value', 'One more thing.');
   });
 
   specify('leaving while a message sends', function() {
