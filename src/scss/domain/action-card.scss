@@ -14,11 +14,16 @@
   color: color(blue);
   cursor: pointer;
   display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 12px;
+  gap: var(--space-1);
   height: 24px;
   justify-content: center;
   line-height: 1;
+  min-width: 16px;
   padding: 0;
-  width: 16px;
+  white-space: nowrap;
 
   &:focus,
   &:hover {

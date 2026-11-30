@@ -156,6 +156,10 @@ const _Model = BaseModel.extend({
   commentCount() {
     return this.getComments().length;
   },
+  // The BE summarizes an action's texts in `meta.messages`; undefined when the response has none.
+  messageCount() {
+    return this.get('_messages')?.total;
+  },
   hasAllowedUploads() {
     const programAction = this.getProgramAction();
 

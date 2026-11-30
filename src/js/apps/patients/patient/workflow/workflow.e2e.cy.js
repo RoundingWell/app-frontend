@@ -116,6 +116,9 @@ context('patient workflow page', function() {
           color: 'red',
         },
       },
+      meta: {
+        messages: { total: 0, latest: null },
+      },
       relationships: {
         owner: getRelationship(teamCoordinator),
         patient: getRelationship(testPatient),
@@ -564,12 +567,20 @@ context('patient workflow page', function() {
     cy
       .contains('.action-card', 'First In List')
       .find('.js-messages')
+      .should('have.attr', 'aria-label', '0 messages')
+      .and('have.text', '0')
       .click()
       .wait('@routeAction');
 
     cy
       .location('pathname')
       .should('equal', `/one/patient/${ testPatient.id }/action/${ testAction.id }`);
+
+    cy
+      .get('.patient-action__title')
+      .find('.js-messages')
+      .should('have.attr', 'aria-label', '0 messages')
+      .and('have.text', '0');
 
     cy
       .get('[data-messages-region]')
