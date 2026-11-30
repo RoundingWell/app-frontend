@@ -18,9 +18,6 @@ const defaultList = workspace => ({
 });
 let workspaceSlugs;
 
-// Transient reporting ownership for one fire-and-forget Radio navigation.
-const eventNavigationReport = Symbol('event navigation report');
-
 // The root and the user's workspaces. Anything else, such as paths the server
 // owns, is neither intercepted nor claimed by not-found.
 function isAppUrl(url) {
@@ -73,6 +70,5 @@ window.router = router;
 export default router;
 
 export {
-  eventNavigationReport,
   isAppUrl,
 };

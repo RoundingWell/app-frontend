@@ -5,7 +5,10 @@ import { addError } from 'js/datadog';
 
 import App from 'js/base/app';
 
-import router, { eventNavigationReport } from 'js/router';
+import router from 'js/router';
+
+// Transient reporting ownership for one fire-and-forget Radio navigation.
+const eventNavigationReport = Symbol('event navigation report');
 
 // The params callers pass by position. The current workspace fills `workspace`
 // unless it is the route's only param.
