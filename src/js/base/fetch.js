@@ -220,6 +220,10 @@ export default async(url, options) => {
       return response;
     })
     .then(response => {
+      // A cache hit already supplied usable data. A transient revalidation
+      // failure must not navigate away from it. Authorization is unchanged.
+      if (options?.backgroundRefresh && response.status >= 500) return response;
+
       if (!response.ok) {
         if (response.status >= 400) {
           const contentType = String(response.headers.get('Content-Type'));

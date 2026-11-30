@@ -179,6 +179,40 @@ context('cache/response-cache — replay equivalence', function() {
       });
   });
 
+  specify('keeps a cached collection usable after a background server error', function() {
+    const reportError = cy.spy();
+    scope.reply(Radio, 'auth', 'getUserId', () => 'user_test');
+    const eventRouter = Radio.channel('event-router');
+    eventRouter.on('unknownError', reportError);
+    scope.defer(() => eventRouter.off('unknownError', reportError));
+
+    cy.intercept('GET', '/api/roles*', { body: ROLES_RESPONSE }).as('rolesFetch');
+    cy.then(() => Radio.request('entities', 'fetch:roles:collection'));
+    cy.wait('@rolesFetch');
+    cy.then(() => waitForCache('user_test||/api/roles'));
+
+    const refresh = new Cypress.Promise(resolve => {
+      releaseRefresh = resolve;
+    });
+    cy.intercept('GET', '/api/roles*', req => {
+      return refresh.then(() => req.reply({
+        statusCode: 503,
+        body: { errors: [{ status: '503' }] },
+      }));
+    }).as('failedRolesRefresh');
+
+    cy.then(async() => {
+      const collection = await Radio.request('entities', 'fetch:roles:collection');
+      expect(collection.get('r1')).to.exist;
+      const failed = new Cypress.Promise(resolve => collection.once('error', resolve));
+      releaseRefresh();
+      await failed;
+      expect(collection.get('r1')).to.exist;
+      expect(reportError, 'no global error navigation for a cache hit').not.to.have.been.called;
+    });
+    cy.wait('@failedRolesRefresh');
+  });
+
   specify('cache miss falls through to live fetch', function() {
     scope.reply(Radio, 'auth', 'getUserId', () => 'user_test'); // sync
 
