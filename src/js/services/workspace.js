@@ -9,6 +9,7 @@ export default App.extend({
   channelName: 'workspace',
   radioRequests: {
     'current': 'getCurrentWorkspace',
+    'select': 'selectWorkspace',
     'fetch': 'fetchWorkspace',
   },
   _getWorkspace(slug) {
@@ -21,8 +22,8 @@ export default App.extend({
       || workspaces.find({ id: localStore.get('currentWorkspace') })
       || workspaces.at(0);
   },
-  _setCurrentWorkspace(route) {
-    const workspace = this._getWorkspace(route);
+  selectWorkspace(slug) {
+    const workspace = this._getWorkspace(slug);
 
     if (workspace.id !== get(this.currentWorkspace, 'id')) {
       localStore.set('currentWorkspace', workspace.id);
@@ -32,11 +33,7 @@ export default App.extend({
 
     return workspace;
   },
-  getCurrentWorkspace(route) {
-    if (route) {
-      return this._setCurrentWorkspace(route);
-    }
-
+  getCurrentWorkspace() {
     return this.currentWorkspace;
   },
   _getSharedWorkspaces(programs) {
@@ -51,7 +48,7 @@ export default App.extend({
     return sharedWorkspaces;
   },
   initialize({ route }) {
-    this._setCurrentWorkspace(route);
+    this.selectWorkspace(route);
   },
   async fetchWorkspace({ workspace, signal }) {
     const [programs] = await Promise.all([

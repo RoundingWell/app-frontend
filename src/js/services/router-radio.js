@@ -1,4 +1,4 @@
-import { contains, has, map, object, without } from 'underscore';
+import { contains, has, object, without } from 'underscore';
 import { Radio } from 'marionette';
 
 import { addError } from 'js/datadog';
@@ -16,10 +16,6 @@ function getPositionalParamNames(name) {
   if (name === 'workspace') return ['workspace'];
 
   return without(router.getParamNames(name), 'workspace');
-}
-
-export function getPositionalArgs(match) {
-  return map(getPositionalParamNames(match.name), name => match.params[name]);
 }
 
 export function reportRouteError(error, match, { info }) {

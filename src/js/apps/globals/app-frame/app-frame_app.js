@@ -2,7 +2,6 @@ import { Radio } from 'marionette';
 import App from 'js/base/app';
 import RouteApp from 'js/base/route-app';
 import router, { isAppUrl } from 'js/router';
-import { getPositionalArgs } from 'js/services/router-radio';
 
 import NavApp from 'js/apps/globals/nav/nav_app';
 import WorkspaceApp from './workspace_app';
@@ -99,7 +98,8 @@ export default App.extend({
         workspace: workspace.id,
       },
       options: {
-        ...this.shellOptions,
+        region: options.contentRegion,
+        sidebarRegion: options.sidebarRegion,
         workspace,
         routingReady,
       },
@@ -122,8 +122,10 @@ export default App.extend({
   },
   async routeTo(match) {
     const previous = Radio.request('workspace', 'current');
-    const workspace = Radio.request('workspace', 'current', match.params.workspace);
-    if (previous !== workspace) this.getChildApp('nav').refreshWorkspace();
+    const { workspace: slug } = match.params;
+    const workspace = slug ? Radio.request('workspace', 'select', slug) : previous;
+    const nav = this.getChildApp('nav');
+    if (previous !== workspace) nav.refreshWorkspace();
 
     const selection = {
       key: {
@@ -131,7 +133,8 @@ export default App.extend({
       },
       signal: match.signal,
       options: {
-        ...this.shellOptions,
+        region: this.shellOptions.contentRegion,
+        sidebarRegion: this.shellOptions.sidebarRegion,
         workspace,
         areaTypes: this.areaTypes,
       },
@@ -144,9 +147,7 @@ export default App.extend({
     if (!workspaceApp || match.signal.aborted) return;
     if (match.meta.clearArea) return workspaceApp.clearRoute();
 
-    Radio.request('nav', 'select', match.meta.nav, match.name, getPositionalArgs(match));
-    Radio.request('sidebar', 'stop');
-    workspaceApp.registerArea(match.meta.area);
-    return workspaceApp.routeTo(match);
+    nav.selectRoute(match);
+    return workspaceApp.showArea(match);
   },
 });

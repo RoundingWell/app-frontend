@@ -9,9 +9,6 @@ export default RouteApp.extend({
   childApps: {
     sidebar: SidebarService,
   },
-  onBeforeStart(app, options) {
-    this.shellOptions = options;
-  },
   async prepareStart(options, { signal }) {
     // These apps capture workspace-specific stores and filters at construction.
     each(this.areaTypes, (AreaApp, name) => this.removeChildApp(name));
@@ -35,15 +32,17 @@ export default RouteApp.extend({
   onStart(app, options, areaTypes) {
     this.areaTypes = areaTypes;
   },
-  getMountRegion() {
-    return this.shellOptions.contentRegion;
-  },
   clearRoute() {
-    Radio.request('sidebar', 'stop');
+    this.getChildApp('sidebar').stopSidebarApp();
     this.clear();
   },
-  registerArea(name) {
-    const AreaApp = this.areaTypes[name];
-    if (!this.hasChildApp(name)) this.addChildApp(name, new AreaApp());
+  showArea(match) {
+    this.getChildApp('sidebar').stopSidebarApp();
+    const { area } = match.meta;
+    if (!this.hasChildApp(area)) {
+      const AreaApp = this.areaTypes[area];
+      this.addChildApp(area, new AreaApp());
+    }
+    return this.routeTo(match);
   },
 });

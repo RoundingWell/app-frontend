@@ -25,7 +25,7 @@ import AlertService from 'js/services/alert';
 import BootstrapService from 'js/services/bootstrap';
 import HistoryService from 'js/services/history';
 import RouterRadioService, { reportRouteError } from 'js/services/router-radio';
-import LastestListService from 'js/services/latest-list';
+import LatestListService from 'js/services/latest-list';
 import ModalService from 'js/services/modal';
 import PatientModalService from 'js/services/patient-modal';
 import WSService from 'js/services/ws';
@@ -82,7 +82,6 @@ const Application = App.extend({
   startServices() {
     const rootView = this.getView();
     new AlertService({ region: rootView.getRegion('alert') });
-    new LastestListService();
     new ModalService({
       modalRegion: rootView.getRegion('modal'),
       modalSmallRegion: rootView.getRegion('modalSmall'),
@@ -119,10 +118,10 @@ const Application = App.extend({
     if (!currentUser.hasTeam() || !currentUser.isEnabled()) return { currentUser };
 
     const appFrameApp = this.addChildApp('appFrame', new AppFrameApp());
-    this.listenToOnce(appFrameApp, 'before:start', this.startHistory);
+    this.startRoutingServices();
 
     const appView = this.getView().appView;
-    await this.getChildApp('appFrame').start({
+    await appFrameApp.start({
       contentRegion: appView.getRegion('content'),
       navRegion: appView.getRegion('nav'),
       setNavMinimized: appView.setNavMinimized.bind(appView),
@@ -173,7 +172,8 @@ const Application = App.extend({
     this.getView().getRegion('preloader').currentView.dismiss();
   },
 
-  startHistory() {
+  startRoutingServices() {
+    this.addChildApp('latestList', new LatestListService());
     this.listenTo(router, 'route', this.onRoute);
     this.listenTo(router, 'route:error', this.onRouteError);
     this.addChildApp('history', new HistoryService());

@@ -1,4 +1,3 @@
-import { compact, isEqual } from 'underscore';
 import Backbone from 'backbone';
 import { Radio } from 'marionette';
 
@@ -146,7 +145,6 @@ export default App.extend({
   radioRequests: {
     search: 'showSearch',
     setMinimized: 'setTemporarilyMinimized',
-    select: 'selectNav',
   },
   stateEvents: {
     'change:currentApp': 'onChangeCurrentApp',
@@ -228,10 +226,10 @@ export default App.extend({
     this.showMainNavDroplist();
     this.showBottomNavView();
   },
-  selectNav(appName, event, eventArgs) {
-    this.getState().set('currentApp', appName);
+  selectRoute({ name, params, meta }) {
+    this.getState().set('currentApp', meta.nav);
 
-    const selectedNav = this.findNavItem(event, compact(eventArgs));
+    const selectedNav = this.findNavItem(name, params.worklistId);
 
     this.getState().set('selectedNav', selectedNav);
 
@@ -244,13 +242,13 @@ export default App.extend({
     });
     this.getView()?.finishHoverMotion();
   },
-  findNavItem(event, eventArgs) {
+  findNavItem(event, worklistId) {
     if (event === 'dashboards:all') return dashboardsNav;
 
     return patientsAppWorkflowsNav.find(model => {
       return (
         model.get('event') === event
-        && isEqual(model.get('eventArgs')[0], eventArgs[0])
+        && model.get('eventArgs')[0] === worklistId
       );
     });
   },

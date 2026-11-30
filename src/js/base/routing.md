@@ -14,9 +14,13 @@ contracts. This document covers application policy.
   compiles their native route tables without constructing UI instances.
 - AppFrame owns that session registration. It survives UI stop/restart and is
   unmounted by owner destruction. Workspace changes do not replace the table.
-- AppFrame selects the current workspace explicitly. Workspace fetches its data
-  before constructing area apps, because they capture workspace-specific stores
-  and filters. Switching workspaces destroys those area instances.
+- Root installs the routing observers and owns History, Latest List and Router
+  Radio before starting AppFrame. AppFrame selects the workspace and updates
+  its Nav child. Reading the current workspace does not select or persist one.
+- WorkspaceApp borrows the content Region and owns area selection and sidebar
+  cleanup. It fetches workspace data before constructing area apps, because
+  they capture workspace-specific stores and filters. Switching workspaces
+  destroys those area instances.
 - Native `mount` entries then select resource shells and call their local leaf
   handlers. The patient mount supplies the `patient` namespace. Aliases that
   introduce patient IDs stay outside that mount.
@@ -62,9 +66,8 @@ failures through `handleRouteError` with `phase: 'start'`; unexpected detail
 failures retain their rejection instead of entering startup recovery.
 
 Patient Interactions is an independently retained child because it owns its
-loading/error shell and refreshes itself. Its stable first-presentation promise
-covers filter replacements before initial content or a handled error is shown.
-Stopping settles that promise. Other patient content uses normal selection.
+loading/error shell and refreshes itself. Selecting it does not wait for the
+first filtered list to render. Other patient content uses normal selection.
 
 Legacy flow lookup failures clear the current area and sidebar without starting
 Patients solely to clear it. Root sends committed Matches to ErrorApp, which
@@ -92,7 +95,8 @@ synchronous empty-history fallback. It observes completion and emits modal clean
 when a changed URL commits, before awaiting destination readiness. Same-URL
 refreshes keep overlays, and committed errors retain a deduplicated fallback. It
 keeps no separate stack. LatestListService stores the committed list's name,
-parameters, query and transient options for Back to List.
+non-workspace parameters, query and transient options for Back to List. That
+command opens the list in the current workspace; it is not browser Back.
 
 Automatic notFound recovery uses replacement history to avoid retry loops on
 Back. Ordinary navigation and unknownError retain their normal history behavior;
