@@ -28,6 +28,7 @@ careOptsFrontend:
             ownerLabel: Owner
             stateLabel: State
           nameView:
+            messagesCountLabel: "{itemCount, plural, one {# message} other {# messages}}"
             messagesLabel: Messages
           readOnlyActionView:
             dueDayLabel: Due
@@ -332,6 +333,7 @@ careOptsFrontend:
         added: "Added"
         attachmentsLabel: "{itemCount, plural, one {# attachment} other {# attachments}}"
         commentsLabel: "{itemCount, plural, one {# comment} other {# comments}}"
+        messagesCountLabel: "{itemCount, plural, one {# message} other {# messages}}"
         messagesLabel: Messages
         newAction: New Action
         updated: "Updated"

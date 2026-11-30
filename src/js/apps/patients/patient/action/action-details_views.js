@@ -51,7 +51,7 @@ const NameView = View.extend({
       </span>
     {{/if}}
     <span class="patient-action__name" data-testid="patient-action-name">{{ name }}</span>
-    {{#if hasMessages}}<button class="patient-action__messages-button js-messages" type="button" aria-label="{{ @intl.patients.patient.action.detailsViews.nameView.messagesLabel }}">{{far "paper-plane-top"}}</button>{{/if}}
+    {{#if hasMessages}}<button class="patient-action__messages-button js-messages" type="button" aria-label="{{#if messageCount includeZero=true}}{{formatMessage (intlGet "patients.patient.action.detailsViews.nameView.messagesCountLabel") itemCount=messageCount}}{{else}}{{ @intl.patients.patient.action.detailsViews.nameView.messagesLabel }}{{/if}}">{{far "paper-plane-top"}}{{#if messageCount includeZero=true}}<span>{{ messageCount }}</span>{{/if}}</button>{{/if}}
   `,
   ui: {
     messages: '.js-messages',
@@ -63,6 +63,7 @@ const NameView = View.extend({
     return {
       icon: getActionIcon(this.model),
       hasMessages: canShowMessages(this.model),
+      messageCount: this.model.messageCount(),
     };
   },
 });

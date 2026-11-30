@@ -1434,6 +1434,9 @@ context('worklist page', function() {
             color: 'red',
           },
         },
+        meta: {
+          messages: { total: 1, latest: 'See you soon.' },
+        },
         relationships: {
           state: getRelationship(stateTodo),
           flow: getRelationship(testFlow),
@@ -1808,6 +1811,12 @@ context('worklist page', function() {
       .get('.worklist-list__item')
       .eq(1)
       .as('secondRow');
+
+    cy
+      .get('@firstRow')
+      .find('.js-messages')
+      .should('have.attr', 'aria-label', '1 message')
+      .and('have.text', '1');
 
     cy
       .get('@secondRow')

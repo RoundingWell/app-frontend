@@ -213,7 +213,8 @@
   color: color(blue);
   cursor: pointer;
   display: inline-flex;
-  font-size: 16px;
+  font-size: 14px;
+  gap: var(--space-1);
   margin-left: 8px;
   padding: 0;
   vertical-align: middle;
@@ -231,6 +232,8 @@
 
 .patient-action__messages-button .icon {
   display: block;
+  font-size: 16px;
+  width: 16px;
 }
 
 .patient-action__count {

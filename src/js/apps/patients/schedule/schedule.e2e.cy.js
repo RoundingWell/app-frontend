@@ -293,6 +293,9 @@ context('schedule page', function() {
           due_date: testDate(),
           due_time: null,
         },
+        meta: {
+          messages: { total: 12, latest: 'See you soon.' },
+        },
         relationships: {
           patient: getRelationship(testPatient1),
           form: getRelationship(testForm),
@@ -786,6 +789,8 @@ context('schedule page', function() {
       .contains('Last Action')
       .parents('.schedule-list__day-list-row')
       .find('.js-messages')
+      .should('have.attr', 'aria-label', '12 messages')
+      .and('have.text', '12')
       .click();
 
     cy
@@ -795,6 +800,12 @@ context('schedule page', function() {
     cy
       .get('[data-messages-region]')
       .should('be.focused');
+
+    cy
+      .get('.patient-action__title')
+      .find('.js-messages')
+      .should('have.attr', 'aria-label', '12 messages')
+      .and('have.text', '12');
 
     restoreSchedule();
 
