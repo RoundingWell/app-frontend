@@ -30,6 +30,11 @@ sidebar operations and failure presentation in the owning feature.
 
 ## Startup, completion and errors
 
+Use native Navigation only when it exposes `NavigateEvent.signal`; Safari
+26.0–26.2 uses the History driver. The shared router APIs are native in Safari
+26 and are not polyfilled. Older browsers without them can fail through the
+ordinary startup error path.
+
 Workspace preparation must run while an initial legacy resource lookup may
 still be pending. AppFrame observes the initial workspace selection and Router
 activation together. Initial Matches share that exact selection promise and keep

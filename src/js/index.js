@@ -36,32 +36,26 @@ async function start({ startApp }) {
   return startApp();
 }
 
-function showStartupMessage(titleText, messageText) {
+function showStartupError(error) {
+  addError(error);
+
   const root = document.getElementById('root');
   const panel = document.createElement('div');
   panel.className = 'startup__error';
 
   const title = document.createElement('h1');
   title.className = 'startup__error-title';
-  title.textContent = titleText;
+  title.textContent = intl.globals.startup.errorTitle;
 
   const message = document.createElement('p');
   message.className = 'startup__error-message';
-  message.textContent = messageText;
+  message.textContent = intl.globals.startup.errorMessage;
 
   panel.append(title, message);
   root.className = 'startup-shell startup is-error';
   root.setAttribute('aria-busy', 'false');
   root.setAttribute('role', 'alert');
   root.replaceChildren(panel);
-
-  return panel;
-}
-
-function showStartupError(error) {
-  addError(error);
-
-  const panel = showStartupMessage(intl.globals.startup.errorTitle, intl.globals.startup.errorMessage);
 
   const retry = document.createElement('button');
   retry.className = 'button startup__retry';
@@ -76,13 +70,6 @@ function showStartupError(error) {
   panel.append(retry);
 }
 
-function supportsAppRouting() {
-  return typeof window.URLPattern === 'function'
-    && typeof window.AbortSignal?.any === 'function'
-    && typeof Promise.withResolvers === 'function'
-    && typeof URL.canParse === 'function';
-}
-
 async function initialize() {
   const rootRoute = getRootRoute();
 
@@ -90,12 +77,6 @@ async function initialize() {
 
   if (rootRoute === 'formservice') {
     await startFormService();
-    return;
-  }
-
-  // Check before importing the app: its module graph constructs the router.
-  if (!supportsAppRouting()) {
-    showStartupMessage(intl.globals.startup.unsupportedBrowserTitle, intl.globals.startup.unsupportedBrowserMessage);
     return;
   }
 
