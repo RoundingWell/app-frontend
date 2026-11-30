@@ -1,0 +1,28 @@
+src/js/app.js
+  h_0f06c286dda36f 169
+src/js/apps/globals/app-frame/app-frame_app.js
+  h_0f06c286dda36f 43-46,49-52,54-63,67,69-70,72,86,90
+src/js/apps/globals/app-frame/default-route.e2e.cy.js
+  h_0f06c286dda36f 37,79-81,84,87,122,125-153
+src/js/apps/globals/app-frame/router.e2e.cy.js
+  h_0f06c286dda36f 420-424,427-429,431,436
+src/js/apps/globals/app-frame/workspace_app.js
+  h_0f06c286dda36f 15-21
+src/js/apps/globals/nav/nav_app.js
+  h_0f06c286dda36f 245-246,250
+src/js/apps/patients/patient/patient_app.js
+  h_0f06c286dda36f 132-136,213
+src/js/base/routing.md
+  h_0f06c286dda36f 43-52,80-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21a05ed9eb8022ee7e9479b625c6d26d4282c984",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
