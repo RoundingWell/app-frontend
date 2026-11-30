@@ -34,6 +34,8 @@ context('compileWithoutEval', function() {
       ['{{ @intl.greeting }} {{ "literal name" }} {{ 1 }} {{ true }}', { 'literal name': 'L', '1': 'one', 'true': 'T' }],
       ['{{!-- comment --}}{{! short }}  {{~ name ~}}  |\n{{#if name}}\n  standalone\n{{/if}}\n', { name: 'N' }],
       ['{{#if a}}{{#each b}}{{ ../../top }}{{/each}}{{/if}}', { top: 'T', a: true, b: [1] }],
+      ['{{#each rows}}{{#each this}}{{@../index}}.{{@index}}={{ this }} {{/each}}{{/each}}', { rows: [[1, 2], [3]] }],
+      ['{{#intl greeting="Hi"}}{{ @intl.greeting }}{{/intl}}', {}],
     ];
 
     cases.forEach(([template, context]) => {
@@ -42,7 +44,7 @@ context('compileWithoutEval', function() {
       expect(actual, template).to.equal(expected);
     });
 
-    const noData = renderBoth('{{ @root.name }}', { name: 'root' }, undefined);
+    const noData = renderBoth('{{ @root.name }}', { name: 'root' }, {});
     expect(noData.actual).to.equal(noData.expected);
 
     const withRoot = renderBoth('{{ @root.name }}', { name: 'ignored' }, { data: { root: { name: 'given' } } });
@@ -67,6 +69,11 @@ context('compileWithoutEval', function() {
     const template = compileWithoutEval('{{#if}}');
 
     expect(() => template({})).to.throw();
+  });
+
+  specify('calls helpers inline or as blocks, as Handlebars.compile does', function() {
+    expect(() => compileWithoutEval('{{intl}}')({})).to.throw('{{#intl}} must be invoked as a block helper');
+    expect(() => Handlebars.compile('{{intl}}')({})).to.throw('{{#intl}} must be invoked as a block helper');
   });
 
   specify('throws for helpers that do not exist', function() {

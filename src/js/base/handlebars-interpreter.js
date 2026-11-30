@@ -45,8 +45,17 @@ function nextContexts(scope, context) {
   return [...scope.contexts, context];
 }
 
+// @../index reads the parent frame, as Handlebars' lookupData does.
+function dataFrame(data, depth) {
+  let frame = data;
+
+  for (let i = 0; i < depth && frame; i++) frame = frame._parent;
+
+  return frame;
+}
+
 function resolvePath(path, scope) {
-  if (path.data) return path.parts.reduce(lookupProperty, scope.data);
+  if (path.data) return path.parts.reduce(lookupProperty, dataFrame(scope.data, path.depth));
 
   const context = scope.contexts[scope.contexts.length - 1 - path.depth];
 
@@ -96,7 +105,8 @@ function createRenderer(helpers) {
     return node.params.length > 0 || !!node.hash;
   }
 
-  function callHelper(node, scope, fn = noop, inverse = noop) {
+  // Only block calls get fn and inverse; helpers such as {{#intl}} use that to tell them apart.
+  function callHelper(node, scope, block) {
     const helper = getHelper(node) || helpers.helperMissing;
     const params = node.params.map(param => evaluate(param, scope));
     const options = {
@@ -104,9 +114,8 @@ function createRenderer(helpers) {
       hash: evaluateHash(node.hash, scope),
       data: scope.data,
       loc: node.loc,
-      fn,
-      inverse,
       lookupProperty,
+      ...block,
     };
 
     return helper.call(helperContext(scope), ...params, options);
@@ -135,7 +144,7 @@ function createRenderer(helpers) {
     const fn = programFn(node.program, scope);
     const inverse = programFn(node.inverse, scope);
 
-    if (getHelper(node) || hasArguments(node)) return callHelper(node, scope, fn, inverse);
+    if (getHelper(node) || hasArguments(node)) return callHelper(node, scope, { fn, inverse });
 
     // {{#value}}...{{/value}} with no helper of that name.
     const path = getPath(node);

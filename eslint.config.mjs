@@ -66,6 +66,7 @@ export default [
     files: ['src/**/*.js'],
     ignores: TEST_FILES,
     rules: {
+      'no-implied-eval': 'error',
       'no-new-func': 'error',
       'no-restricted-properties': ['error', {
         object: 'Handlebars',
