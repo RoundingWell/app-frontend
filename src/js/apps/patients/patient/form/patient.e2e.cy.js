@@ -624,7 +624,7 @@ context('Patient Form', function() {
       .wait('@routePatientFlows');
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:form', testPatient.id, testForm.id);
+      win.Radio.request('router', 'navigate:event', 'patient:form', { patientId: testPatient.id, formId: testForm.id });
     });
 
     cy

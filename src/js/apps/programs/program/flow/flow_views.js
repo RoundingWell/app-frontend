@@ -47,7 +47,7 @@ const ContextTrailView = View.extend({
     Radio.request('history', 'go:latestList');
   },
   onClickProgram() {
-    Radio.trigger('event-router', 'program:details', this.program.id);
+    Radio.request('router', 'navigate:event', 'program:details', { programId: this.program.id });
   },
   templateContext() {
     return {
@@ -145,10 +145,13 @@ const ActionItemView = View.extend({
   },
   onClick() {
     if (this.model.isNew()) {
-      Radio.trigger('event-router', 'programFlow:action:new', this.model.getProgramFlow().id);
+      Radio.request('router', 'navigate:event', 'programFlow:action:new', { flowId: this.model.getProgramFlow().id });
       return;
     }
-    Radio.trigger('event-router', 'programFlow:action', this.model.getProgramFlow().id, this.model.id);
+    Radio.request('router', 'navigate:event', 'programFlow:action', {
+      flowId: this.model.getProgramFlow().id,
+      actionId: this.model.id,
+    });
   },
   onEditing(isEditing) {
     this.el.classList.toggle('is-selected', isEditing);

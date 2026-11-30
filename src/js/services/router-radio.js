@@ -1,4 +1,4 @@
-import { contains, has, object, without } from 'underscore';
+import { contains, has } from 'underscore';
 import { Radio } from 'marionette';
 
 import { addError } from 'js/datadog';
@@ -25,28 +25,6 @@ export default App.extend({
   radioRequests: {
     'navigate': 'navigate',
     'navigate:event': 'navigateEvent',
-  },
-
-  initialize() {
-    this.listenTo(Radio.channel('event-router'), 'all', this.navigateFromEvent);
-  },
-
-  // Keep existing callers working until the named-parameter migration.
-  navigateFromEvent(event, ...args) {
-    if (event === 'unknownError') return Radio.request('app', 'show:unknownError', args[0]);
-    if (event.startsWith('workspace:')) {
-      return this.navigateEvent('workspace', { workspace: event.slice('workspace:'.length) });
-    }
-
-    const name = event === 'default' ? 'root' : event;
-    if (!router.hasRoute(name)) return;
-
-    const paramNames = without(router.getParamNames(name), 'workspace');
-    const extra = args[paramNames.length];
-    return this.navigateEvent(name, object(paramNames, args), {
-      ...(name === 'notFound' ? { history: 'replace' } : {}),
-      info: name === 'worklist' ? { worklist: extra } : { entryTarget: extra },
-    });
   },
 
   navigate(name, params = {}, options) {

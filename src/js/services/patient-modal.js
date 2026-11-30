@@ -40,11 +40,11 @@ export default App.extend({
             patientModal.destroy();
 
             if (patientFormId && patientClone.isNew()) {
-              Radio.trigger('event-router', 'patient:form', patient.id, patientFormId);
+              Radio.request('router', 'navigate:event', 'patient:form', { patientId: patient.id, formId: patientFormId });
               return;
             }
 
-            Radio.trigger('event-router', 'patient:workflow', patient.id);
+            Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: patient.id });
           })
           .catch(({ responseData }) => {
             // This assumes that only the similar patient error is handled on the server

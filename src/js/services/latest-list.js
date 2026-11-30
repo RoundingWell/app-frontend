@@ -1,4 +1,4 @@
-import { map, without } from 'underscore';
+import { omit } from 'underscore';
 import { Radio } from 'marionette';
 
 import App from 'js/base/app';
@@ -9,7 +9,6 @@ export default App.extend({
   channelName: 'history',
 
   radioRequests: {
-    'set:latestList': 'setLatestList',
     'has:latestList': 'hasLatestList',
     'go:latestList': 'goLatestList',
   },
@@ -18,28 +17,15 @@ export default App.extend({
     this.listenTo(router, 'route', this.onRoute);
   },
 
-  onRoute({ name, params, info, meta }) {
+  onRoute({ name, params, query, info, meta }) {
     if (!meta.isList) return;
 
-    const paramNames = without(router.getParamNames(name), 'workspace');
-    this._setLatestList(name, [...map(paramNames, param => params[param]), info?.worklist]);
-  },
-
-  setLatestList(routeContext) {
-    const { event, eventArgs, definition: { meta } } = routeContext;
-
-    if (meta.isList) {
-      this._setLatestList(event, eventArgs);
-    }
-  },
-
-  _setLatestList(
-    event,
-    /* istanbul ignore next */
-    eventArgs = [],
-  ) {
-    this._latestList = event;
-    this._latestListArgs = eventArgs;
+    this._latestList = {
+      name,
+      params: omit(params, 'workspace'),
+      query,
+      info,
+    };
   },
 
   hasLatestList() {
@@ -47,8 +33,11 @@ export default App.extend({
   },
 
   goLatestList() {
-    /* istanbul ignore if */
-    if (!this.hasLatestList()) return;
-    Radio.trigger('event-router', this._latestList, ...this._latestListArgs);
+    const { name, params, query, info } = this._latestList;
+
+    Radio.request('router', 'navigate:event', name, params, {
+      query,
+      info,
+    });
   },
 });

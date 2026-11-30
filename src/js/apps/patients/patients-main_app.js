@@ -32,7 +32,9 @@ function failResolvedRoute(error, signal) {
   if (signal.aborted) return;
 
   if (isGone(error)) {
-    Radio.trigger('event-router', 'notFound');
+    Radio.request('router', 'navigate:event', 'notFound', {}, {
+      history: 'replace',
+    });
     return;
   }
 
@@ -157,7 +159,9 @@ export default RouteApp.extend({
   handleRouteError(error, match, { phase, mount }) {
     if (phase !== 'start') throw error;
     if (mount === 'patient' && isGone(error)) {
-      Radio.trigger('event-router', 'notFound');
+      Radio.request('router', 'navigate:event', 'notFound', {}, {
+        history: 'replace',
+      });
       return;
     }
     return handleErrors(error);

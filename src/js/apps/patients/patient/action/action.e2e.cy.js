@@ -2181,7 +2181,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       });
 
     cy.getRadio(Radio => {
-      Radio.trigger('event-router', 'patient:form', '1', testForm.id);
+      Radio.request('router', 'navigate:event', 'patient:form', { patientId: '1', formId: testForm.id });
     });
 
     cy
@@ -2190,7 +2190,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       .should('contain', `/patient/1/form/${ testForm.id }`);
 
     cy.getRadio(Radio => {
-      Radio.trigger('event-router', 'patient:action', '1', testAction.id);
+      Radio.request('router', 'navigate:event', 'patient:action', { patientId: '1', actionId: testAction.id });
     });
 
     cy
@@ -3084,13 +3084,11 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       })
       .window()
       .then(win => {
-        win.Radio.trigger(
-          'event-router',
-          'patient:flow:action',
-          testFlow.relationships.patient.data.id,
-          testFlow.id,
-          ownedByNonTeamMemberAction.id,
-        );
+        win.Radio.request('router', 'navigate:event', 'patient:flow:action', {
+          patientId: testFlow.relationships.patient.data.id,
+          flowId: testFlow.id,
+          actionId: ownedByNonTeamMemberAction.id,
+        });
       })
       .wait('@routeAction');
 
@@ -3155,7 +3153,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
     // while PatientApp is loading (preloader shown), navigate to the action
     cy.get('.loader').should('exist');
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, testAction.id);
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: testAction.id });
     });
 
     // the action is fetched on demand and the sidebar renders (rather than "not found")
@@ -3243,7 +3241,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       .wait('@routePatient');
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, staleAction.id);
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: staleAction.id });
     });
 
     cy
@@ -3253,7 +3251,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       });
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, currentAction.id);
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: currentAction.id });
     });
 
     cy
@@ -3346,7 +3344,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       .wait('@routePatient');
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, staleAction.id);
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: staleAction.id });
     });
 
     cy
@@ -3356,7 +3354,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       });
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, currentAction.id);
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: currentAction.id });
     });
 
     cy.wait('@routeCurrentAction');
@@ -3423,7 +3421,7 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       .wait('@routePatient');
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:action', testPatient.id, '1');
+      win.Radio.request('router', 'navigate:event', 'patient:action', { patientId: testPatient.id, actionId: '1' });
     });
 
     cy
@@ -3503,7 +3501,11 @@ context('patient action page', { scrollBehavior: 'center' }, function() {
       .wait('@routePatient');
 
     cy.window().then(win => {
-      win.Radio.trigger('event-router', 'patient:flow:action', testPatient.id, testFlow.id, 'deleted-action');
+      win.Radio.request('router', 'navigate:event', 'patient:flow:action', {
+        patientId: testPatient.id,
+        flowId: testFlow.id,
+        actionId: 'deleted-action',
+      });
     });
 
     cy

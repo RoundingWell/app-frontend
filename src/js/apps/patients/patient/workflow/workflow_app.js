@@ -107,7 +107,10 @@ export default App.extend({
       this.collection.unshift(action);
       Radio.request('ws', 'add', action);
 
-      Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
+      Radio.request('router', 'navigate:event', 'patient:action', {
+        patientId: this.patient.id,
+        actionId: action.id,
+      });
     });
   },
 
@@ -115,7 +118,10 @@ export default App.extend({
     const flow = programFlow.createFlow(this.patient);
 
     flow.saveAll().then(() => {
-      Radio.trigger('event-router', 'patient:flow', this.patient.id, flow.id);
+      Radio.request('router', 'navigate:event', 'patient:flow', {
+        patientId: this.patient.id,
+        flowId: flow.id,
+      });
     });
   },
 });

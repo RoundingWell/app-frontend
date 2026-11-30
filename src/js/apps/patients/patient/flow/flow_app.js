@@ -49,7 +49,7 @@ export default App.extend({
   showLoadFailure(options, error) {
     if (get(error, ['response', 'status']) === 410) {
       Radio.request('alert', 'show:error', i18n.notFound);
-      Radio.trigger('event-router', 'patient:workflow', options.patient.id);
+      Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: options.patient.id });
       return;
     }
 
@@ -169,7 +169,7 @@ export default App.extend({
       onSubmit: () => {
         this.flow.destroy({ wait: true })
           .then(() => {
-            Radio.trigger('event-router', 'patient:workflow', this.patient.id);
+            Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.patient.id });
           })
           .catch(({ responseData }) => {
             Radio.request('alert', 'show:apiError', responseData);
@@ -312,7 +312,11 @@ export default App.extend({
       this.actions.add(action);
       Radio.request('ws', 'add', action);
 
-      Radio.trigger('event-router', 'patient:flow:action', this.patient.id, this.flow.id, action.id);
+      Radio.request('router', 'navigate:event', 'patient:flow:action', {
+        patientId: this.patient.id,
+        flowId: this.flow.id,
+        actionId: action.id,
+      });
     });
   },
 
