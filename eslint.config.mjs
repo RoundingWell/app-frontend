@@ -61,6 +61,19 @@ export default [
       'radix': ['error', 'always'],
     },
   },
+  {
+    name: 'No runtime code generation (CSP without unsafe-eval)',
+    files: ['src/**/*.js'],
+    ignores: TEST_FILES,
+    rules: {
+      'no-new-func': 'error',
+      'no-restricted-properties': ['error', {
+        object: 'Handlebars',
+        property: 'compile',
+        message: 'Handlebars.compile uses eval. Precompile with hbs or .hbs files, or use js/base/handlebars-interpreter for runtime templates.',
+      }],
+    },
+  },
   stylistic.configs.recommended,
   {
     name: 'Stylistic overrides',
