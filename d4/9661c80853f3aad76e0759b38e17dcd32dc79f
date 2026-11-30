@@ -1,0 +1,18 @@
+src/js/base/cache/response-cache.component.cy.js
+  h_0f06c286dda36f 182-215
+src/js/base/entity-service.js
+  h_0f06c286dda36f 65,89,121
+src/js/base/fetch.js
+  h_0f06c286dda36f 223-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d49661c80853f3aad76e0759b38e17dcd32dc79f",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
