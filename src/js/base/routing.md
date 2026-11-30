@@ -80,16 +80,14 @@ outgoing patients area releases its dialer context through its stop hook.
 
 ## Navigation callers
 
-Existing callers still trigger `event-router` with a route name and positional
-arguments. RouterRadioService forwards these to the shared native Router, including
-the default/workspace events, worklist context and action entry target. The
-follow-up caller migration removes this adapter in favor of named parameters.
-The shared service supplies the current workspace when the route needs one. Keep transient worklist and action context in `options.info`; use
+Radio navigation takes a registered route name and named parameters. The shared
+service fills the current workspace when the route needs one and the caller
+omits it. Keep transient worklist and action context in `options.info`; use
 `root` to choose the default destination and `notFound` with `history: 'replace'`
 to replace an invalid URL. Focus and scroll are manual because Views own them.
 `Radio.request('app', 'show:unknownError', status)` uses Root's existing app
-channel, which is available before bootstrap. The positional `unknownError` event delegates to this command. Root notifies
-`app-error` listeners synchronously before requesting `unknownError` navigation with `info.status`.
+channel, which is available before bootstrap. Root notifies `app-error` listeners
+synchronously before requesting `unknownError` navigation with `info.status`.
 The notification still runs when routing has not started; no commands are queued.
 
 `Radio.request('router', 'navigate', name, params, options)` returns the original
@@ -105,8 +103,8 @@ synchronous empty-history fallback. It observes completion and emits modal clean
 when a changed URL commits, before awaiting destination readiness. Same-URL
 refreshes keep overlays. Only committed Matches emit those notifications; rejected
 Back completion is still observed and reported. HistoryService keeps no separate
-stack. LatestListService observes committed list routes and retains its positional
-Back to List event until the caller migration. That
+stack. LatestListService stores the committed list's name,
+non-workspace parameters, query and transient options for Back to List. That
 command opens the list in the current workspace; it is not browser Back.
 
 Automatic notFound recovery uses replacement history to avoid retry loops on

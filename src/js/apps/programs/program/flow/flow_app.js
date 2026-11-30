@@ -99,7 +99,7 @@ export default RouteApp.extend({
 
     this.listenTo(addActionView, {
       'click:addAction': () => {
-        Radio.trigger('event-router', 'programFlow:action:new', this.flow.id);
+        Radio.request('router', 'navigate:event', 'programFlow:action:new', { flowId: this.flow.id });
       },
     });
 

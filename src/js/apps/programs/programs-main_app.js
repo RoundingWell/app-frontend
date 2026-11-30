@@ -31,9 +31,9 @@ export default RouteApp.extend({
   handleRouteError(error, match, { mount, phase }) {
     if (phase !== 'start') throw error;
     if (mount === 'programflow') {
-      Radio.trigger('event-router', 'notFound');
+      Radio.request('router', 'navigate:event', 'notFound', {}, { history: 'replace' });
       return;
     }
-    Radio.trigger('event-router', 'unknownError', error?.response?.status);
+    Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });

@@ -148,7 +148,11 @@ const WorklistView = View.extend({
     'click .js-button': 'click:button',
   },
   onClickButton() {
-    Radio.trigger('event-router', 'worklist', 'owned-by', { clinicianId: this.clinician.id });
+    Radio.request('router', 'navigate:event', 'worklist', { worklistId: 'owned-by' }, {
+      info: {
+        worklist: { clinicianId: this.clinician.id },
+      },
+    });
   },
 });
 

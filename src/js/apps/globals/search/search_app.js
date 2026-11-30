@@ -14,7 +14,7 @@ export default App.extend({
 
     this.listenTo(patientSearchModal, {
       'search:select'(result) {
-        Radio.trigger('event-router', 'patient:workflow', result.get('_patient').id);
+        Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: result.get('_patient').id });
         patientSearchModal.destroy();
       },
       'click:addPatient'() {

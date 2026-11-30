@@ -30,9 +30,9 @@ export default RouteApp.extend({
     if (phase !== 'start') throw error;
     if (select === 'dashboard') {
       Radio.request('alert', 'show:error', intl.dashboards.dashboardApp.notFound);
-      Radio.trigger('event-router', 'dashboards:all');
+      Radio.request('router', 'navigate:event', 'dashboards:all');
       return;
     }
-    Radio.trigger('event-router', 'unknownError', error?.response?.status);
+    Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });

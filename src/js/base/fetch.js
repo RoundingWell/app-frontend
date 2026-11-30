@@ -225,12 +225,12 @@ export default async(url, options) => {
           const contentType = String(response.headers.get('Content-Type'));
 
           if (!contentType.includes('json')) {
-            Radio.trigger('event-router', 'unknownError', response.status);
+            Radio.request('app', 'show:unknownError', response.status);
           }
         }
 
         if (response.status >= 500 || !response.status) {
-          Radio.trigger('event-router', 'unknownError', response.status);
+          Radio.request('app', 'show:unknownError', response.status);
         }
       }
 

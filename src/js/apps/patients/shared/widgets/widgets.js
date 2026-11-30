@@ -165,7 +165,10 @@ const widgets = {
         Radio.request('modal', 'show:form', this.model, this.getOption('form_name'), this.form, this.getOption('modal_size'));
         return;
       }
-      Radio.trigger('event-router', 'patient:form', this.model.id, this.getOption('form_id'));
+      Radio.request('router', 'navigate:event', 'patient:form', {
+        patientId: this.model.id,
+        formId: this.getOption('form_id'),
+      });
     },
   }),
 };

@@ -50,7 +50,7 @@ export default App.extend({
     this.trigger('close');
   },
   onClickPatient() {
-    Radio.trigger('event-router', 'patient:workflow', this.patient.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.patient.id });
   },
   showPatientModal() {
     Radio.request('patient-modal', 'show', this.patient);
