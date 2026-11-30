@@ -62,7 +62,7 @@ export default MnObject.extend({
     return getResponse(dbKey).then(cached => {
       if (cached) {
         collection.set(cached, { parse: true });
-        collection.fetch(fetchOptions).catch(() => {});
+        collection.fetch({ ...fetchOptions, backgroundRefresh: true }).catch(() => {});
         return collection;
       }
       return collection.fetch(fetchOptions);
@@ -86,7 +86,7 @@ export default MnObject.extend({
     return getResponse(dbKey).then(cached => {
       if (cached) {
         model.set(model.parse(cached));
-        model.fetch(fetchOptions).catch(() => {});
+        model.fetch({ ...fetchOptions, backgroundRefresh: true }).catch(() => {});
         return model;
       }
       return model.fetch(fetchOptions);
@@ -118,7 +118,7 @@ export default MnObject.extend({
       if (cached) {
         const model = new this.Entity.Model({ id: cached.data.id });
         model.set(model.parse(cached));
-        this.fetchBy(url, fetchOptions).catch(() => {});
+        this.fetchBy(url, { ...fetchOptions, backgroundRefresh: true }).catch(() => {});
         return model;
       }
       return this.fetchBy(url, fetchOptions);

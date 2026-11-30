@@ -207,6 +207,22 @@ export function handleError(error) {
   if (error.name !== 'AbortError') throw error;
 }
 
+function reportHttpError(response) {
+  if (response.ok) return;
+
+  if (response.status >= 400) {
+    const contentType = String(response.headers.get('Content-Type'));
+
+    if (!contentType.includes('json')) {
+      Radio.trigger('event-router', 'unknownError', response.status);
+    }
+  }
+
+  if (response.status >= 500 || !response.status) {
+    Radio.trigger('event-router', 'unknownError', response.status);
+  }
+}
+
 export default async(url, options) => {
   const fetcher = getRequestFetcher(url, options);
 
@@ -220,19 +236,11 @@ export default async(url, options) => {
       return response;
     })
     .then(response => {
-      if (!response.ok) {
-        if (response.status >= 400) {
-          const contentType = String(response.headers.get('Content-Type'));
+      // A cache hit already supplied usable data. A transient revalidation
+      // failure must not navigate away from it. Authorization is unchanged.
+      if (options?.backgroundRefresh && response.status >= 500) return response;
 
-          if (!contentType.includes('json')) {
-            Radio.trigger('event-router', 'unknownError', response.status);
-          }
-        }
-
-        if (response.status >= 500 || !response.status) {
-          Radio.trigger('event-router', 'unknownError', response.status);
-        }
-      }
+      reportHttpError(response);
 
       return response;
     })
