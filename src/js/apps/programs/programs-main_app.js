@@ -18,7 +18,7 @@ export default RouteApp.extend({
   routes: {
     'programs': {
       name: 'programs:all',
-      handler: 'showAll',
+      select: 'programsAll',
       meta: {
         isList: true,
       },
@@ -29,15 +29,6 @@ export default RouteApp.extend({
     'program-flow/:flowId': {
       mount: 'programflow',
     },
-  },
-  showAll(match) {
-    return this.switchTo('programsAll', {
-      signal: match.signal,
-      restart: true,
-      options: {
-        region: this.getRegion(),
-      },
-    }).catch(unknownError);
   },
   handleRouteError(error, match, { mount, phase }) {
     if (phase !== 'start') throw error;

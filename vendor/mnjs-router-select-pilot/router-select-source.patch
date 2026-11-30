@@ -1,0 +1,402 @@
+--- a/packages/router/src/route-application.ts
++++ b/packages/router/src/route-application.ts
+@@ -7,15 +7,17 @@
+ import { clearSelection, currentApp, initSelection, switchTo } from './selection.ts';
+ import type { SwitchOptions } from './selection.ts';
+ 
+-export type ApplicationRouteLeaf = { name: string; handler?: string | RouteHandler; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; namespace?: never; region?: never };
+-export type ApplicationRouteMount = { mount: string; namespace?: string; region?: string; meta?: Record<string, unknown>; name?: never; handler?: never; redirect?: never };
+-export type ApplicationRouteDefinition = (ApplicationRouteLeaf | ApplicationRouteMount) & { path: string };
+-export type ApplicationRoutes = readonly ApplicationRouteDefinition[] | Record<string, ApplicationRouteLeaf | ApplicationRouteMount>;
++export type ApplicationRouteLeaf = { name: string; handler?: string | RouteHandler; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; namespace?: never; region?: never; select?: never };
++export type ApplicationRouteMount = { mount: string; namespace?: string; region?: string; meta?: Record<string, unknown>; name?: never; handler?: never; redirect?: never; select?: never };
++export type ApplicationRouteSelect = { select: string; name: string; region?: string; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; handler?: never; namespace?: never; children?: never };
++type ApplicationRoute = ApplicationRouteLeaf | ApplicationRouteMount | ApplicationRouteSelect;
++export type ApplicationRouteDefinition = ApplicationRoute & { path: string };
++export type ApplicationRoutes = readonly ApplicationRouteDefinition[] | Record<string, ApplicationRoute>;
+ export interface RouteApplicationOptions extends ApplicationOptions {
+   routes?: never;
+   onCleanupError?: (this: RouteApplicationInstance, error: unknown, app: ApplicationInstance<object, unknown>) => void;
+ }
+-export interface ApplicationRouteErrorContext { mount: string | undefined; phase: 'start' | 'route' }
++export interface ApplicationRouteErrorContext { mount: string | undefined; phase: 'start' | 'route'; target?: string }
+ interface Methods {
+   routes: ApplicationRoutes;
+   mountRoutes(router: RouterInstance, options?: { parent?: string }): () => void;
+@@ -23,7 +25,7 @@
+   routeBranch(match: ActiveMatch, index: number): Promise<unknown>;
+   onBeforeRoute?(match: ActiveMatch): unknown;
+   clearMountedChild(match?: ActiveMatch): void;
+-  childRouteOptions(match: ActiveMatch, mount: string): Record<string, unknown>;
++  childRouteOptions(match: ActiveMatch, childName: string): Record<string, unknown>;
+   getMountRegion(region?: string): RegionInstance | undefined;
+   handleRouteError(error: unknown, match: ActiveMatch, context: ApplicationRouteErrorContext): unknown;
+   switchTo(appName: string, selection?: SwitchOptions): Promise<ApplicationInstance<object, unknown> | undefined>;
+@@ -85,7 +87,7 @@
+ 
+ // Each compilation owns its branch nodes, independently of other data users.
+ class RouteStep {
+-  constructor(readonly table: object, readonly mounts: ReadonlySet<string>, readonly handler?: string | RouteHandler, readonly mount?: string, readonly region?: string) {}
++  constructor(readonly table: object, readonly selections: ReadonlySet<string>, readonly route: ApplicationRoute) {}
+ }
+ 
+ function definitionsOf(routes: ApplicationRoutes): readonly ApplicationRouteDefinition[] {
+@@ -110,17 +112,26 @@
+   const stack = [...ancestors, source];
+   const { routes = {}, childApps } = declaration;
+   const mounts = new Set<string>();
++  const selections = new Set<string>();
+   return definitionsOf(routes).map(definition => {
+-    const { path, mount, region, name, handler, redirect, meta } = definition;
++    const { path, mount, select, name, redirect, meta } = definition;
++    if (select !== undefined) {
++      const { handler, children } = definition as ApplicationRouteSelect;
++      if ([mount, handler, children].some(option => option !== undefined)) {
++        throw new TypeError(`Route "${ path }" cannot combine select with mount, handler, or children`);
++      }
++      selections.add(select);
++    }
+     if (mount !== undefined) {
+       if (mounts.has(mount)) {throw new TypeError(`Route "${ path }" selects child "${ mount }", which is already mounted in this Application`);}
+       mounts.add(mount);
++      selections.add(mount);
+       const Child = mountedApplication(childApps, mount, path);
+       if (stack.includes(Child)) {throw new TypeError(`Route "${ path }" mounts "${ mount }" in a route cycle`);}
+-      return { path, meta, data: new RouteStep(table, mounts, undefined, mount, region), children: compileTable(Child, joinName(namespace, definition.namespace), table, stack) };
++      return { path, meta, data: new RouteStep(table, selections, { mount, region: definition.region }), children: compileTable(Child, joinName(namespace, definition.namespace), table, stack) };
+     }
+     if (typeof name !== 'string' || !name) {throw new TypeError(`Route "${ path }" requires a name`);}
+-    return { path, name: joinName(namespace, name), meta, redirect, handler: 'routeTo', data: new RouteStep(table, mounts, handler) };
++    return { path, name: joinName(namespace, name), meta, redirect, handler: 'routeTo', data: new RouteStep(table, selections, { ...definition }) };
+   });
+ }
+ 
+@@ -164,28 +175,29 @@
+   async routeBranch(this: RouteApplicationInstance, match: ActiveMatch, index: number): Promise<unknown> {
+     const { signal } = match;
+     const entry = match.branch[index];
+-    const { handler, mount, region } = entry.data as RouteStep;
++    const { handler, mount, region, select } = (entry.data as RouteStep).route;
++    const target = select ?? mount;
+     let phase: ApplicationRouteErrorContext['phase'] = 'route';
+     try {
+       if (signal.aborted) {return;}
+       this.triggerMethod('before:route', match);
+       if (signal.aborted) {return;}
+-      if (mount === undefined) {
++      if (target === undefined) {
+         this.clearMountedChild(match);
+         if (signal.aborted || handler === undefined) {return;}
+         return await (resolveMethod(this, handler, match.name) as RouteHandler).call(this, match, { signal });
+       }
+       phase = 'start';
+-      const child = await this.switchTo(mount, {
+-        key: entry.params, signal,
+-        options: { ...entry.params, ...this.childRouteOptions(match, mount), region: this.getMountRegion(region) },
+-      }) as RouteApplicationInstance | undefined;
++      const options = { ...entry.params, ...this.childRouteOptions(match, target), region: this.getMountRegion(region) };
++      const selected = await this.switchTo(target, select === undefined
++        ? { key: entry.params, signal, options }
++        : { restart: true, signal, options });
++      if (mount === undefined || !selected) {return;}
+       phase = 'route';
+-      if (!child) {return;}
+-      return await child.routeBranch(match, index + 1);
++      return await (selected as RouteApplicationInstance).routeBranch(match, index + 1);
+     } catch (error) {
+       if (signal.aborted) {return;}
+-      return this.handleRouteError(error, match, { mount, phase });
++      return this.handleRouteError(error, match, { mount, phase, ...(select === undefined ? {} : { target: select }) });
+     }
+   },
+ 
+@@ -193,8 +205,9 @@
+     const current = this.getCurrent();
+     if (!current) {return;}
+     const step = match?.branch.at(-1)?.data;
+-    const mounts = step instanceof RouteStep ? step.mounts : definitionsOf(this.routes).flatMap(({ mount }) => mount === undefined ? [] : [mount]);
+-    if ([...mounts].some(mount => this.getChildApp(mount) === current)) {this.clear();}
++    const selections = step instanceof RouteStep ? step.selections
++      : definitionsOf(this.routes).map(({ select, mount }) => select ?? mount);
++    if ([...selections].some(name => name !== undefined && this.getChildApp(name) === current)) {this.clear();}
+   },
+ 
+   childRouteOptions() {return {};},
+--- a/packages/router/src/index.ts
++++ b/packages/router/src/index.ts
+@@ -1,7 +1,7 @@
+ export { defineRoutes } from './route-types.ts';
+ export type { RouteNames, RouteParams, RouteCatalog } from './route-types.ts';
+ export { RouteApplication, routeTable } from './route-application.ts';
+-export type { RouteApplicationInstance, RouteApplicationOptions, RouteApplicationConstructor, ApplicationRoutes, ApplicationRouteDefinition, ApplicationRouteLeaf, ApplicationRouteMount, ApplicationRouteErrorContext } from './route-application.ts';
++export type { RouteApplicationInstance, RouteApplicationOptions, RouteApplicationConstructor, ApplicationRoutes, ApplicationRouteDefinition, ApplicationRouteLeaf, ApplicationRouteMount, ApplicationRouteSelect, ApplicationRouteErrorContext } from './route-application.ts';
+ export { Router } from './router.ts';
+ export type { RouterInstance, RouterConstructor } from './router.ts';
+ export type { SwitchOptions, SelectionKey } from './selection.ts';
+--- a/packages/router/readme.md
++++ b/packages/router/readme.md
+@@ -425,3 +425,25 @@
+ From a built checkout, `npm run test:router-tarball` installs actual archives and
+ checks ESM/CJS, declarations, tree shaking, cancellation, the bootstrap recipe and
+ shipped examples. Memory/JSDOM checks do not certify browser history or focus.
++
++### Experimental terminal selection
++
++`select` starts a registered child Application without routing into a subtree.
++Unlike `mount`, a terminal selection stops and starts the child on every
++dispatch that reaches it, including refreshes and query-only changes. Use a
++handler for pages that intentionally retain their active View.
++
++```js
++routes: {
++  programs: { name: 'programs:all', select: 'programsAll', meta: { isList: true } },
++  'program/:programId': { mount: 'program' },
++}
++```
++
++The owner looks up the selected name at dispatch. It resolves the Region and
++extra start options through the same hooks as a mount. A redirect skips
++selection when it supplies a destination; a guard that returns nothing falls
++through. Do not combine `select` with `handler`, `mount`, or nested routes.
++A selection failure reaches `handleRouteError` with
++`{ phase: 'start', target, mount: undefined }`. Existing mount and handler
++contexts are unchanged.
+--- a/test/types/router.mts
++++ b/test/types/router.mts
+@@ -276,3 +276,19 @@
+ if (cleanupMatch?.signal && cleanupMatch.navigationType) {
+   cleanupOwner.clearMountedChild({ ...cleanupMatch, signal: cleanupMatch.signal, navigationType: cleanupMatch.navigationType });
+ }
++
++const RuntimeChild = RouteApplication.extend({
++  routes: { 'records/:recordId': { name: 'open-record', select: 'added-after-start', region: 'body' } },
++  handleRouteError(error: unknown, match: ActiveMatch, context: import('@mnjs/router').ApplicationRouteErrorContext) {
++    const child: string | undefined = context.target;
++    return child;
++  },
++});
++const dynamicTable = routeTable(RuntimeChild);
++new Router({ routes: dynamicTable }).url('open-record', { recordId: 'one' });
++// @ts-expect-error A terminal child is not also a handler.
++const badChildHandler: ApplicationRoutes = { record: { name: 'record', select: 'later', handler: 'open' } };
++// @ts-expect-error A terminal child does not mount another route table.
++const badChildMount: ApplicationRoutes = { record: { name: 'record', select: 'later', mount: 'another' } };
++// @ts-expect-error Route declarations do not take switchTo restart options.
++const badRestart: ApplicationRoutes = { record: { name: 'record', select: 'later', restart: true } };
+--- /dev/null
++++ b/test/unit/router/select-routes.spec.js
+@@ -0,0 +1,214 @@
++// @vitest-environment jsdom
++import assert from 'node:assert/strict';
++import { afterEach, test } from 'vitest';
++import { Application, Region, View } from 'marionette';
++import { Router, RouteApplication, memoryDriver, routeTable } from '@mnjs/router';
++
++const owners = [];
++const own = owner => { owners.push(owner); return owner; };
++afterEach(() => { for (const owner of owners.splice(0).reverse()) owner.destroy(); });
++
++async function boot(Owner, configure = () => {}) {
++  const router = own(new Router({ driver: memoryDriver({ url: 'https://routes.test/elsewhere' }) }));
++  const owner = own(new Owner());
++  owner.mountRoutes(router);
++  await owner.start();
++  await router.start();
++  configure(owner, router);
++  await router.getInitialDispatch();
++  return { owner, router };
++}
++
++test('looks up a plain child added after routes are mounted and the owner is running', async() => {
++  const Owner = RouteApplication.extend({
++    routes: { '/list/:id': { name: 'list', select: 'runtime', meta: { isList: true } } },
++  });
++  const { owner, router } = await boot(Owner);
++  const args = [];
++  const Child = Application.extend({ onStart(app, options) { args.push(options.id); } });
++  const child = new Child();
++  owner.addChildApp('runtime', child);
++  assert.equal(router.url('list', { id: 'one' }), '/list/one');
++  assert.equal(await router.navigate('list', { id: 'one' }).finished, true);
++  assert.equal(router.getCurrent().meta.isList, true);
++  assert.equal(owner.getCurrent(), child);
++  assert.deepEqual(args, ['one']);
++});
++
++test('compiles without running factories; dispatch supports a factory-provided child', async() => {
++  let factories = 0;
++  const Child = Application.extend({});
++  const Owner = RouteApplication.extend({
++    routes: [{ path: '/list', name: 'list', select: 'list' }],
++    childApps() { factories++; return { list: Child }; },
++  });
++  assert.equal(routeTable(Owner)[0].name, 'list');
++  assert.equal(factories, 0);
++  const { owner, router } = await boot(Owner);
++  await router.navigate('list').finished;
++  assert.equal(owner.getCurrent(), owner.getChildApp('list'));
++  assert.equal(factories, 1);
++});
++
++test('keeps the workspace in the parent URL and owner while Programs list restarts', async() => {
++  const workspaces = [];
++  const starts = [];
++  const List = Application.extend({ onStart(app, options) { starts.push(options.workspace); } });
++  const Workspace = RouteApplication.extend({
++    childApps: { programsAll: List },
++    routes: { programs: { select: 'programsAll', name: 'programs:all' } },
++    onStart(app, options) { this.workspace = options.workspace; workspaces.push(this.workspace); },
++    childRouteOptions() { return { workspace: this.workspace }; },
++  });
++  const Owner = RouteApplication.extend({
++    childApps: { workspace: Workspace },
++    routes: { ':workspace': { mount: 'workspace' } },
++  });
++  const { router } = await boot(Owner);
++  assert.equal(router.url('programs:all', { workspace: 'blue' }), '/blue/programs');
++  await router.navigate('programs:all', { workspace: 'blue' }).finished;
++  assert.equal(await router.refresh(), true);
++  await router.navigate('programs:all', { workspace: 'green' }).finished;
++  assert.deepEqual(workspaces, ['blue', 'green']);
++  assert.deepEqual(starts, ['blue', 'blue', 'green']);
++});
++
++test('restarts on query-only and parameter changes and stops selection before a handler', async() => {
++  const starts = [];
++  const stops = [];
++  const List = Application.extend({
++    onStart(app, options) { starts.push([options.id, options.query]); },
++    onStop() { stops.push('list'); },
++  });
++  const Feature = RouteApplication.extend({
++    childApps: { list: List, manual: Application },
++    routes: {
++      'items/:id': { select: 'list', name: 'items' },
++      home: { name: 'home', handler() { stops.push('home'); } },
++    },
++    childRouteOptions(match) { return { query: match.url.search }; },
++  });
++  const { owner, router } = await boot(Feature);
++  await router.navigate('/items/one?a=1').finished;
++  await router.navigate('/items/one?a=2').finished;
++  await router.navigate('/items/two?a=3').finished;
++  await router.navigate('home').finished;
++  assert.deepEqual(starts, [['one', '?a=1'], ['one', '?a=2'], ['two', '?a=3']]);
++  assert.deepEqual(stops, ['list', 'list', 'list', 'home']);
++  assert.equal(owner.getCurrent(), null);
++  await owner.switchTo('manual');
++  await router.refresh();
++  assert.equal(owner.getCurrent(), owner.getChildApp('manual'));
++});
++
++test('uses the same default and named Regions as mounts', async() => {
++  const seen = [];
++  const region = own(new Region({ el: document.createElement('div') }));
++  const view = new View({
++    template: () => '<div class="inner"></div>',
++    regions: { inner: '.inner' },
++  });
++  const Child = Application.extend({ onStart() { seen.push(this.getRegion()); } });
++  const Owner = RouteApplication.extend({
++    childApps: { first: Child, second: Child },
++    routes: {
++      first: { select: 'first', name: 'first' },
++      second: { select: 'second', name: 'second', region: 'inner' },
++    },
++    onStart() { this.showView(view); },
++    handleRouteError(error, match, context) { seen.push([error.message, context]); },
++  });
++  const Bound = Owner.extend({ region });
++  const { owner, router } = await boot(Bound);
++  await router.navigate('first').finished;
++  await router.navigate('second').finished;
++  assert.equal(seen[0], region);
++  assert.equal(seen[1], view.getRegion('inner'));
++});
++
++test('reports an absent child at dispatch but allows a route app as an ordinary page', async() => {
++  const seen = [];
++  const Owner = RouteApplication.extend({
++    childApps: { subtree: RouteApplication.extend({}) },
++    routes: {
++      missing: { select: 'unknown', name: 'missing' },
++      subtree: { select: 'subtree', name: 'subtree' },
++    },
++    handleRouteError(error, match, context) { seen.push([error.message, context]); },
++  });
++  const { router, owner } = await boot(Owner);
++  await router.navigate('missing').finished;
++  await router.navigate('subtree').finished;
++  assert.match(seen[0][0], /Child application "unknown" is not registered/);
++  assert.equal(owner.getCurrent(), owner.getChildApp('subtree'));
++  assert.deepEqual(seen.map(row => row[1]), [
++    { target: 'unknown', mount: undefined, phase: 'start' },
++  ]);
++});
++
++test('ignores a late start failure from a superseded terminal route', async() => {
++  const entered = Promise.withResolvers();
++  const pending = Promise.withResolvers();
++  const ready = [];
++  const errors = [];
++  const Slow = Application.extend({ prepareStart() { entered.resolve(); return pending.promise; } });
++  const Owner = RouteApplication.extend({
++    childApps: { slow: Slow, fast: Application },
++    routes: {
++      slow: { select: 'slow', name: 'slow' },
++      fast: { select: 'fast', name: 'fast' },
++    },
++    handleRouteError(error) { errors.push(error); },
++  });
++  const { owner, router } = await boot(Owner);
++  router.on('route:ready', match => ready.push(match.name));
++  const obsolete = router.navigate('slow');
++  await entered.promise;
++  assert.equal(await router.navigate('fast').finished, true);
++  pending.reject(new Error('stale failure'));
++  assert.equal(await obsolete.finished, false);
++  assert.equal(owner.getCurrent(), owner.getChildApp('fast'));
++  assert.deepEqual(ready, ['fast']);
++  assert.deepEqual(errors, []);
++});
++
++test('rejects ambiguous selections but lets routes share a child and use a redirect guard', async() => {
++  const valid = { select: 'list', name: 'list' };
++  for (const change of [{ mount: 'list' }, { handler: 'show' }, { children: [] }]) {
++    assert.throws(() => routeTable({ routes: { list: { ...valid, ...change } } }), /cannot combine select/);
++  }
++
++  const starts = [];
++  const List = Application.extend({ onStart(app, options) { starts.push(options.routeName); } });
++  const Owner = RouteApplication.extend({
++    childApps: { list: List },
++    routes: {
++      list: { ...valid, redirect: match => match.query.has('skip') ? { name: 'home' } : undefined },
++      again: { select: 'list', name: 'again' },
++      home: { name: 'home' },
++    },
++    childRouteOptions(match) { return { routeName: match.name }; },
++  });
++  const { owner, router } = await boot(Owner);
++  await router.navigate('list').finished;
++  await router.navigate('again').finished;
++  assert.deepEqual(starts, ['list', 'again']);
++  await router.navigate('/list?skip').finished;
++  assert.equal(router.getCurrent().name, 'home');
++  assert.equal(owner.getCurrent(), null);
++  assert.deepEqual(starts, ['list', 'again']);
++});
++
++test('matches mount completion when the still-current child stops during startup', async() => {
++  const Stops = Application.extend({ prepareStart() { this.stop(); } });
++  const Owner = RouteApplication.extend({
++    childApps: { stops: Stops },
++    routes: { stops: { name: 'stops', select: 'stops' } },
++  });
++  const { owner, router } = await boot(Owner);
++  const ready = [];
++  router.on('route:ready', match => ready.push(match.name));
++  assert.equal(await router.navigate('stops').finished, true);
++  assert.equal(owner.getChildApp('stops').isRunning(), false);
++  assert.deepEqual(ready, ['stops']);
++});
