@@ -3,15 +3,23 @@ import { NIL as NIL_UUID } from 'uuid';
 import { getErrors, getRelationship } from 'helpers/json-api';
 
 import { getCurrentClinician } from 'support/api/clinicians';
+import { getStates } from 'support/api/states';
 
 context('default routes', function() {
   let releaseBootstrap;
   let releaseAppFrame;
   let startupObserver;
+  let releaseArea;
+  let releaseWorkspace;
 
   afterEach(function() {
     startupObserver?.disconnect();
     startupObserver = null;
+
+    releaseArea?.();
+    releaseArea = null;
+    releaseWorkspace?.();
+    releaseWorkspace = null;
 
     if (releaseBootstrap) {
       releaseBootstrap();
@@ -24,6 +32,119 @@ context('default routes', function() {
       cy.wait('@failedAppFrame');
       releaseAppFrame = null;
     }
+  });
+
+  specify('loads permitted feature code and one workspace before showing the first worklist', function() {
+    let workspaceRequests = 0;
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.continue();
+          resolve();
+        };
+      });
+    }).as('heldPatientArea');
+
+    cy.intercept('GET', '/api/states', req => {
+      workspaceRequests++;
+      return new Cypress.Promise(resolve => {
+        releaseWorkspace = () => {
+          releaseWorkspace = null;
+          req.reply({
+            body: {
+              data: getStates(),
+              included: [],
+            },
+          });
+          resolve();
+        };
+      });
+    }).as('heldInitialWorkspace');
+
+    cy.routesForDefault().visit('/worklist/owned-by', {
+      noWait: true,
+    });
+
+    cy.wrap(null).should(() => {
+      expect(releaseArea, 'the permitted feature chunk is held').to.be.a('function');
+      expect(workspaceRequests, 'workspace preparation follows feature loading').to.equal(0);
+    });
+
+    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
+    cy.then(() => releaseArea());
+    cy.wait('@heldPatientArea');
+
+    cy.wrap(null).should(() => expect(releaseWorkspace).to.be.a('function'));
+    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
+    cy.get('.worklist-list-page').should('not.exist');
+    cy.then(() => releaseWorkspace());
+    cy.wait('@heldInitialWorkspace');
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.then(() => expect(workspaceRequests, 'the first worklist used one workspace fetch').to.equal(1));
+  });
+
+  specify('offers Retry without preparing a workspace when a feature import fails', function() {
+    const unhandled = [];
+    const workspaceRequest = cy.spy();
+
+    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
+      return new Cypress.Promise(resolve => {
+        releaseArea = () => {
+          releaseArea = null;
+          req.reply({
+            statusCode: 503,
+          });
+          resolve();
+        };
+      });
+    }).as('failedPatientArea');
+    cy.intercept('GET', '/api/states', workspaceRequest);
+
+    cy.routesForDefault().visit('/worklist/owned-by', {
+      noWait: true,
+      onBeforeLoad(win) {
+        win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
+      },
+    });
+
+    cy.wrap(null).should(() => expect(releaseArea).to.be.a('function'));
+    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
+    cy.then(() => releaseArea());
+    cy.wait('@failedPatientArea');
+    cy.get('.startup__retry').should('be.visible').and('be.enabled');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+    cy.then(() => {
+      expect(workspaceRequest, 'no workspace request after failed feature loading').not.to.have.been.called;
+      expect(unhandled, 'the failed import is observed by startup').to.deep.equal([]);
+    });
+  });
+
+  specify('keeps startup Retry when workspace requests fail in succession', function() {
+    cy.intercept('GET', '/api/forms*', req => {
+      return new Cypress.Promise(resolve => {
+        releaseWorkspace = () => {
+          releaseWorkspace = null;
+          req.reply({ statusCode: 503 });
+          resolve();
+        };
+      });
+    }).as('lateWorkspaceFailure');
+    cy.intercept('GET', '/api/states', {
+      statusCode: 500,
+      body: { errors: getErrors({ status: '500' }) },
+    }).as('firstWorkspaceFailure');
+
+    cy.routesForDefault().visit('/worklist/owned-by', { noWait: true });
+    cy.wait('@firstWorkspaceFailure');
+    cy.get('.startup__retry').should('be.visible').and('be.enabled');
+    cy.wrap(null).should(() => expect(releaseWorkspace).to.be.a('function'));
+    cy.then(() => releaseWorkspace());
+    cy.wait('@lateWorkspaceFailure');
+    cy.get('.startup__retry').should('be.visible').and('be.enabled');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+    cy.get('.error-page').should('not.exist');
   });
 
   specify('default route', function() {
