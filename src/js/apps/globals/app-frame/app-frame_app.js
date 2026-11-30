@@ -1,7 +1,8 @@
 import { Radio } from 'marionette';
 import App from 'js/base/app';
 import RouteApp from 'js/base/route-app';
-import router, { getPositionalArgs, isAppUrl } from 'js/router';
+import router, { isAppUrl } from 'js/router';
+import { getPositionalArgs } from 'js/services/router-radio';
 
 import NavApp from 'js/apps/globals/nav/nav_app';
 import WorkspaceApp from './workspace_app';

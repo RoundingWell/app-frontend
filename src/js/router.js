@@ -1,4 +1,3 @@
-import { map, without } from 'underscore';
 import { Router } from '@mnjs/router';
 import { Radio } from 'marionette';
 
@@ -71,22 +70,9 @@ const router = new Router({
 // Match the other runtime exports exposed for console navigation/debugging.
 window.router = router;
 
-// The params callers pass by position. The current workspace fills `workspace`
-// unless it is the route's only param.
-function getPositionalParamNames(name) {
-  if (name === 'workspace') return ['workspace'];
-
-  return without(router.getParamNames(name), 'workspace');
-}
-
-export function getPositionalArgs(match) {
-  return map(getPositionalParamNames(match.name), name => match.params[name]);
-}
-
 export default router;
 
 export {
   eventNavigationReport,
-  getPositionalParamNames,
   isAppUrl,
 };

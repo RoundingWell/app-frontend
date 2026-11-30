@@ -1,11 +1,23 @@
-import { contains, has, object } from 'underscore';
+import { contains, has, map, object, without } from 'underscore';
 import { Radio } from 'marionette';
 
 import { addError } from 'js/datadog';
 
 import App from 'js/base/app';
 
-import router, { eventNavigationReport, getPositionalParamNames } from 'js/router';
+import router, { eventNavigationReport } from 'js/router';
+
+// The params callers pass by position. The current workspace fills `workspace`
+// unless it is the route's only param.
+function getPositionalParamNames(name) {
+  if (name === 'workspace') return ['workspace'];
+
+  return without(router.getParamNames(name), 'workspace');
+}
+
+export function getPositionalArgs(match) {
+  return map(getPositionalParamNames(match.name), name => match.params[name]);
+}
 
 export function reportRouteError(error, match, { info }) {
   const report = info?.[eventNavigationReport];
