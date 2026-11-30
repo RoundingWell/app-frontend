@@ -117,6 +117,7 @@ const ActionItemView = View.extend({
       attachmentCount: this.model.getFiles().length,
       commentCount: this.model.commentCount(),
       hasMessages: canShowMessages(this.model),
+      messageCount: this.model.messageCount(),
     };
   },
   triggers: {

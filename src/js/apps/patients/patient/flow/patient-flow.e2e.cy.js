@@ -605,6 +605,9 @@ context('patient flow page', function() {
       attributes: {
         tags: ['message'],
       },
+      meta: {
+        messages: { total: 3, latest: 'See you soon.' },
+      },
       relationships: {
         flow: getRelationship(testFlow),
         state: getRelationship(stateTodo),
@@ -677,6 +680,8 @@ context('patient flow page', function() {
 
     cy
       .get('.patient-flow__action-item .js-messages')
+      .should('have.attr', 'aria-label', '3 messages')
+      .and('have.text', '3')
       .click()
       .wait('@routeAction');
 

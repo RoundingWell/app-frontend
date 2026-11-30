@@ -198,6 +198,7 @@ const DayItemView = View.extend({
       commentCount,
       hasContext: !!(flowName || commentCount),
       hasMessages: canShowMessages(this.model),
+      messageCount: this.model.messageCount(),
     };
   },
   events: {
