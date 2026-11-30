@@ -12,8 +12,3 @@ export function getMessagingPhone(field) {
 
   return status === 'opted_in' ? phone : undefined;
 }
-
-// Program actions tagged `message` can have texts. Their history shows even when messaging is off.
-export function canShowMessages(action) {
-  return action.hasTag('message');
-}

@@ -12,7 +12,6 @@ import InputWatcherBehavior from 'js/behaviors/input-watcher';
 import { StateComponent, OwnerComponent, DueView, TimeComponent, DurationComponent } from 'js/apps/patients/shared/actions_views';
 import { ReadOnlyStateView, ReadOnlyOwnerView, ReadOnlyDueDateTimeView, ReadOnlyDurationView } from 'js/apps/patients/shared/read-only_views';
 import { DialerView } from 'js/apps/patients/patient/action/action-dialer_views';
-import { canShowMessages } from 'js/apps/patients/shared/messaging/availability';
 
 import ActionDetailsTemplate from './action-details.hbs';
 import ActionEditTemplate from './action-edit.hbs';
@@ -62,7 +61,7 @@ const NameView = View.extend({
   templateContext() {
     return {
       icon: getActionIcon(this.model),
-      hasMessages: canShowMessages(this.model),
+      hasMessages: this.model.canHaveMessages(),
       messageCount: this.model.messageCount(),
     };
   },
