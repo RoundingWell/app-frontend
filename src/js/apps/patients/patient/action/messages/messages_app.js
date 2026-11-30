@@ -9,7 +9,7 @@ import App from 'js/base/app';
 import { compareMessages } from 'js/entities-service/entities/messages';
 
 import { InteractionsLoadingView } from 'js/apps/patients/shared/interactions/interactions-status_views';
-import { getMessagingPhone, isMessagingEnabled } from 'js/apps/patients/shared/messaging/availability';
+import { isMessagingEnabled } from 'js/apps/patients/shared/messaging/availability';
 import createComposerDraft from 'js/apps/patients/shared/messaging/composer_draft';
 
 import { MessagesErrorView, MessagesView } from './messages_views';
@@ -34,7 +34,11 @@ export default App.extend({
       _patient: patient.getResource(),
       name: 'messaging',
     }, { signal })
-      .then(messaging => ({ phone: getMessagingPhone(messaging) }), error => {
+      .then(messaging => {
+        const { status, phone } = messaging.get('value') || {};
+
+        return { phone: status === 'opted_in' ? phone : undefined };
+      }, error => {
         signal.throwIfAborted();
         addError(error);
       });
