@@ -454,6 +454,7 @@ test('uploadDirectory excludes source maps at every directory depth', async() =>
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
+const NO_STORE = 'no-store';
 
 test('cacheControlFor marks content-hashed bundles immutable', () => {
   // Date-prefixed entry/chunk JS, including hashes that contain - or _.
@@ -465,11 +466,16 @@ test('cacheControlFor marks content-hashed bundles immutable', () => {
   assert.equal(cacheControlFor('/assets/sidebar-D3caASSO.css'), IMMUTABLE);
 });
 
-test('cacheControlFor keeps the rollout shell revalidating', () => {
-  assert.equal(cacheControlFor('index.html'), REVALIDATE);
+test('cacheControlFor never stores HTML documents or appconfig.json', () => {
+  assert.equal(cacheControlFor('index.html'), NO_STORE);
+  assert.equal(cacheControlFor('/index.html'), NO_STORE);
+  assert.equal(cacheControlFor('formservice/index.html'), NO_STORE);
+  assert.equal(cacheControlFor('appconfig.json'), NO_STORE);
+  assert.equal(cacheControlFor('/appconfig.json'), NO_STORE);
+});
+
+test('cacheControlFor keeps the service worker revalidating', () => {
   assert.equal(cacheControlFor('sw.js'), REVALIDATE);
-  assert.equal(cacheControlFor('appconfig.json'), REVALIDATE);
-  assert.equal(cacheControlFor('/index.html'), REVALIDATE);
 });
 
 test('cacheControlFor revalidates stable-named static assets', () => {
