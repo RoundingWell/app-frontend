@@ -6,9 +6,3 @@ export function isMessagingEnabled() {
 
   return organizationEnabled === true && workspaceEnabled !== false;
 }
-
-export function getMessagingPhone(field) {
-  const { status, phone } = field.get('value') || {};
-
-  return status === 'opted_in' ? phone : undefined;
-}
