@@ -16,15 +16,19 @@ context('startup browser requirements', function() {
 
     cy.wait('@historyDriver');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
 
     cy.window().then(win => win.Radio.request('router', 'navigate', 'schedule'));
     cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
 
     cy.go('back');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
 
     cy.go('forward');
     cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
 
     cy.visit({
       noWait: true,
@@ -38,10 +42,11 @@ context('startup browser requirements', function() {
       },
     });
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
     cy.wait('@historyDriver');
   });
 
-  specify('loads a URLPattern polyfill before starting in the History driver', function() {
+  specify('uses the URLPattern polyfill with working History navigation', function() {
     cy
       .routesForDefault()
       .intercept('GET', '**/*-router-history-*.js')
@@ -62,12 +67,15 @@ context('startup browser requirements', function() {
     cy.wait('@urlPatternPolyfill');
     cy.wait('@historyDriver');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
     cy.window().its('URLPattern').should('be.a', 'function');
 
     cy.window().then(win => win.Radio.request('router', 'navigate', 'schedule'));
     cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
     cy.go('back');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
   });
 
   specify('uses the History driver when Navigation lacks its abort signal', function() {
@@ -88,11 +96,14 @@ context('startup browser requirements', function() {
 
     cy.wait('@historyDriver');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
 
     cy.window().then(win => win.Radio.request('router', 'navigate', 'schedule'));
     cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
 
     cy.go('back');
     cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
   });
 });
