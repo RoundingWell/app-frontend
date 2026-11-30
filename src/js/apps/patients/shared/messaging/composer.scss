@@ -58,6 +58,7 @@
 
 .messaging-composer--disabled .messaging-composer__box {
   background: var(--color-surface-muted);
+  caret-color: transparent;
 }
 
 .messaging-composer--disabled .messaging-composer__header {

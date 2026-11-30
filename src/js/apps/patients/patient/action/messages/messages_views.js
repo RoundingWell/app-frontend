@@ -204,6 +204,7 @@ const MessagesView = View.extend({
       model: draft,
       patient: this.getOption('patient'),
       phone: this.getOption('phone'),
+      status: this.getOption('status'),
     }));
   },
   showWindow({ models, hasOlder }) {
