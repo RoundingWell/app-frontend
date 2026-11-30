@@ -253,7 +253,7 @@ context('patient interactions', function() {
       });
   });
 
-  specify('waits for first presentation when a filter replaces initial loading', function() {
+  specify('marks the route ready before the first feed request finishes', function() {
     const patient = getPatient();
     const interaction = getInteraction({
       attributes: {
@@ -270,9 +270,6 @@ context('patient interactions', function() {
     };
     const initial = createResponseGate(responses);
     const replacement = createResponseGate(responses);
-    let initialRequests;
-    let dispatch;
-    let presentation;
 
     cy
       .routesForPatientWorkflow()
@@ -304,30 +301,19 @@ context('patient interactions', function() {
       .should('be.visible')
       .should(() => expect(initial.started, 'initial feed request is held').to.equal(true));
 
-    cy.window().then(win => {
-      initialRequests = requestCompletions.slice();
-      dispatch = win.router.getInitialDispatch();
-      dispatch.then(result => {
-        presentation = {
-          status: result.status,
-          loading: !!win.document.querySelector('.patient-interactions-loading'),
-        };
-      });
-    });
+    cy.window()
+      .then(win => win.router.getInitialDispatch())
+      .its('status').should('equal', 'matched');
+    cy.get('.patient-interactions-loading').should('be.visible');
 
     cy
       .get('.patient-interactions__filters [data-filter="calls"]')
       .click();
 
     cy.wrap(null).should(() => expect(replacement.started, 'replacement request is held').to.equal(true));
-    cy.then(() => Promise.all(initialRequests));
-    cy.then(() => expect(presentation, 'route readiness waits for replacement content').to.equal(undefined));
+    cy.get('.patient-interactions-loading').should('be.visible');
     cy.then(() => replacement.release());
-    cy.then(() => dispatch);
-    cy.then(() => expect(presentation).to.deep.equal({
-      status: 'matched',
-      loading: false,
-    }));
+    cy.get('.patient-interactions-loading').should('not.exist');
     cy.then(() => initial.release());
     cy.then(() => Promise.all([initial.drain, replacement.drain, drainInteractionRequests(requestCompletions)]));
     cy

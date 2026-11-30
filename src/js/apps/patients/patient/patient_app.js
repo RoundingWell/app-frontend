@@ -141,10 +141,8 @@ export default RouteApp.extend({
     const { interactionId } = match.params;
 
     if (this.isInteractionsSelected) {
-      const interactionsApp = this.getChildApp('interactions');
-      const navigating = interactionsApp.navigateToInteraction(interactionId);
-      const presentation = interactionsApp.initialPresentation();
-      return navigating.then(() => presentation);
+      this.getChildApp('interactions').navigateToInteraction(interactionId);
+      return;
     }
 
     return this.startContent('interactions', {
@@ -239,9 +237,8 @@ export default RouteApp.extend({
     this.getChildApp('content').clear();
     this.isInteractionsSelected = true;
 
-    const starting = interactionsApp.start(options).catch(error => this.handleContentStartFailure(interactionsApp, options, error));
-    const presentation = interactionsApp.initialPresentation();
-    return starting.then(() => presentation);
+    // The shell is ready immediately; the feed owns its requests and retries.
+    interactionsApp.start(options).catch(error => this.handleContentStartFailure(interactionsApp, options, error));
   },
   stopInteractions() {
     this.isInteractionsSelected = false;
