@@ -29,6 +29,11 @@ async function startAuth() {
 }
 
 async function loadApp() {
+  if (typeof window.URLPattern !== 'function') {
+    const { URLPattern } = await import('urlpattern-polyfill');
+    window.URLPattern = URLPattern;
+  }
+
   return import('./app');
 }
 

@@ -32,6 +32,7 @@ const resolve = {
 
 const SHARED_RUNTIME_PRECACHE_IGNORES = ['**/shared/**'];
 const HISTORY_DRIVER_CHUNK_NAME = 'router-history';
+const URL_PATTERN_CHUNK_NAME = 'urlpattern-polyfill';
 
 function sharedRuntimeDevPlugin() {
   return {
@@ -207,6 +208,7 @@ export default defineConfig(({ mode }) => {
             '**/*.map',
             '**/.DS_Store',
             `**/*-${ HISTORY_DRIVER_CHUNK_NAME }-*.js`,
+            `**/*-${ URL_PATTERN_CHUNK_NAME }-*.js`,
             ...SHARED_RUNTIME_PRECACHE_IGNORES,
           ],
         },
@@ -271,6 +273,9 @@ export default defineConfig(({ mode }) => {
             // Give the actual optional module a stable precache exclusion.
             if (chunk.moduleIds.some(id => id.endsWith('/@mnjs/router/dist/history.js'))) {
               return `${ datePrefix }-${ HISTORY_DRIVER_CHUNK_NAME }-[hash].js`;
+            }
+            if (chunk.moduleIds.some(id => id.includes('/node_modules/urlpattern-polyfill/'))) {
+              return `${ datePrefix }-${ URL_PATTERN_CHUNK_NAME }-[hash].js`;
             }
             return `${ datePrefix }-[name]-[hash].js`;
           },

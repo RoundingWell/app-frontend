@@ -141,6 +141,7 @@
     "morphdom": "2.7.8",
     "sortablejs": "^1.14.0",
     "underscore": "^1.13.1",
+    "urlpattern-polyfill": "10.1.0",
     "uuid": "^14.0.3",
     "@roundingwell/icons": "git+https://github.com/RoundingWell/pkg-icons.git#86589b767454105b86568781dc1be7f55f83b91c"
   },
