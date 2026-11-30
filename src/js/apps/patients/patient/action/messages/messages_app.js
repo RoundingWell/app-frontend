@@ -36,7 +36,7 @@ export default App.extend({
       .then(messaging => {
         const { status, phone } = messaging.get('value') || {};
 
-        return { phone: status === 'opted_in' ? phone : undefined };
+        return { status, phone: status === 'opted_in' ? phone : undefined };
       }, error => {
         signal.throwIfAborted();
         addError(error);
@@ -75,6 +75,7 @@ export default App.extend({
         patient,
         action,
         phone: this.phone,
+        status: composer?.status,
         viewport,
         currentActionId: action.id,
         draft,
