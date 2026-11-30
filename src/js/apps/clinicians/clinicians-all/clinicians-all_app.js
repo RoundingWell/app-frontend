@@ -4,7 +4,7 @@ import { Radio } from 'marionette';
 
 import localStore from 'js/utils/local-store';
 
-import SubRouterApp from 'js/base/subrouterapp';
+import RouteApp from 'js/base/route-app';
 
 import ClinicianSidebarApp from 'js/apps/clinicians/sidebar/clinician/clinician-sidebar_app';
 import SearchView from 'js/components/list-search';
@@ -12,15 +12,22 @@ import SearchView from 'js/components/list-search';
 import { ListView, LayoutView, StatusFilterView, getStatusFilter, notFound } from 'js/apps/clinicians/clinicians-all/clinicians-all_views';
 import { getClinicianModal } from 'js/apps/clinicians/clinicians-all/clinician-modal/clinician-modal_views';
 
-export default SubRouterApp.extend({
-  routerAppName: 'CliniciansApp',
-  routeScope: [],
+export default RouteApp.extend({
+  routes: {
+    '': {
+      name: 'clinicians:all',
+      meta: {
+        isList: true,
+      },
+    },
+    ':clinicianId': {
+      name: 'clinician',
+      handler: 'showClinicianSidebar',
+    },
+  },
+
   childApps: {
     sidebar: ClinicianSidebarApp,
-  },
-  routeActions: {
-    'clinician': 'showClinicianSidebar',
-    'clinicians:all': 'hideCliniciansSidebar',
   },
   stateEvents: {
     'change:statusFilter': 'onChangeStatusFilter',
@@ -30,7 +37,6 @@ export default SubRouterApp.extend({
   },
   createState() {
     return new Backbone.Model({
-      currentRoute: null,
       statusFilter: 'active',
     });
   },
@@ -56,8 +62,6 @@ export default SubRouterApp.extend({
       collection: this.clinicians,
       state: this.getState(),
     }));
-
-    this.startCurrentRoute();
   },
   showSearchView() {
     const searchView = this.getView().showChildView('search', new SearchView({
@@ -92,7 +96,7 @@ export default SubRouterApp.extend({
   onChangeStatusFilter(state, statusFilter) {
     localStore.set(this.getStatusFilterKey(), statusFilter);
   },
-  showClinicianSidebar(clinicianId) {
+  showClinicianSidebar({ params: { clinicianId } }) {
     const clinician = this.clinicians.get(clinicianId);
 
     if (!clinician) {
@@ -109,9 +113,6 @@ export default SubRouterApp.extend({
     });
 
     return Radio.request('sidebar', 'start', sidebarApp, { clinician });
-  },
-  hideCliniciansSidebar() {
-    return this.getChildApp('sidebar').stop();
   },
   _getNewClinician() {
     return Radio.request('entities', 'clinicians:model', {

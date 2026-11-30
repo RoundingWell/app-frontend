@@ -5,7 +5,7 @@ import handleErrors from 'js/utils/handle-errors';
 import localStore from 'js/utils/local-store';
 import sessionStore from 'js/utils/session-store';
 
-import SubRouterApp from 'js/base/subrouterapp';
+import RouteApp from 'js/base/route-app';
 
 import WorkflowPageApp from 'js/apps/patients/patient/workflow/workflow_app';
 import InteractionsPageApp from 'js/apps/patients/patient/interactions/interactions_app';
@@ -17,8 +17,46 @@ import { LoadingView } from 'js/regions/preload_region';
 
 import { LayoutView } from 'js/apps/patients/patient/patient_views';
 
-export default SubRouterApp.extend({
-  routeScope: ['patientId'],
+export default RouteApp.extend({
+  routes: {
+    'workflow': {
+      name: 'workflow',
+      handler: 'showWorkflow',
+    },
+    'workflow/closed': {
+      name: 'workflow:closed',
+      handler: 'showClosedWorkflow',
+    },
+    'interactions': {
+      name: 'interactions',
+      handler: 'showInteraction',
+    },
+    'interactions/:interactionId': {
+      name: 'interaction',
+      handler: 'showInteraction',
+    },
+    'action/:actionId': {
+      name: 'action',
+      handler: 'showAction',
+    },
+    'flow/:flowId': {
+      name: 'flow',
+      handler: 'showFlow',
+    },
+    'flow/:flowId/focus/:actionId': {
+      name: 'flow:focus',
+      handler: 'showFlowFocus',
+    },
+    'flow/:flowId/action/:actionId': {
+      name: 'flow:action',
+      handler: 'showAction',
+    },
+    'form/:formId': {
+      name: 'form',
+      handler: 'showPatientForm',
+    },
+  },
+
   childApps: {
     workflow: WorkflowPageApp,
     interactions: InteractionsPageApp,
@@ -32,28 +70,6 @@ export default SubRouterApp.extend({
     'change:sidebar-layout': 'onChangeSidebarLayout',
     'click:sidebarButton': 'togglePatientSidebar',
     'close:sidebar-drawer': 'closePatientSidebarDrawer',
-  },
-
-  routeActions() {
-    return {
-      'patient:workflow': this.showWorkflow,
-      'patient:workflow:closed': this.showClosedWorkflow,
-      'patient:interactions': this.showInteractions,
-      'patient:interaction': this.showInteraction,
-      'patient:action': this.showPatientAction,
-      'patient:flow': this.showFlow,
-      'patient:flow:focus': this.showFlowFocus,
-      'patient:flow:action': this.showFlowAction,
-      'patient:form': this.showPatientForm,
-    };
-  },
-
-  currentAppOptions() {
-    return {
-      layoutState: this.layoutState,
-      patient: this.patient,
-      patientId: this.patient.id,
-    };
   },
 
   onBeforeStart() {
@@ -95,58 +111,69 @@ export default SubRouterApp.extend({
 
     this.renderFormExpandedState();
     this.showPatientSidebar();
-    this.startCurrentRoute();
     this.showView();
   },
 
-  showWorkflow() {
-    return this.startContent('workflow', { status: 'notDone' });
+  showWorkflow(match) {
+    return this.startContent('workflow', {
+      status: 'notDone',
+    }, match.signal);
   },
 
-  showClosedWorkflow() {
-    return this.startContent('workflow', { status: 'done' });
+  showClosedWorkflow(match) {
+    return this.startContent('workflow', {
+      status: 'done',
+    }, match.signal);
   },
 
-  showInteractions() {
-    return this.showInteraction();
-  },
+  showInteraction(match) {
+    const { interactionId } = match.params;
 
-  showInteraction(patientId, interactionId) {
-    if (this.getCurrentSelection()?.appName === 'interactions') {
-      return this.selectChild('interactions', {
-        reuse: true,
-        start: app => {
-          app.navigateToInteraction(interactionId);
-          return true;
-        },
-      });
+    const interactionsApp = this.getChildApp('interactions');
+    const interactionsView = interactionsApp.getView();
+
+    if (interactionsView && this.getView().getRegion('content').currentView === interactionsView) {
+      interactionsApp.navigateToInteraction(interactionId);
+      return;
     }
-    return this.startContent('interactions', { interactionId });
+
+    return this.startInteractions(interactionsApp, {
+      interactionId,
+    });
   },
 
-  showPatientAction(patientId, actionId, entryTarget) {
-    return this.startContent('action', { actionId, entryTarget });
+  showAction(match) {
+    const { actionId, flowId } = match.params;
+
+    return this.startContent('action', {
+      actionId,
+      flowId,
+      entryTarget: match.info?.entryTarget,
+    }, match.signal);
   },
 
-  showFlow(patientId, flowId) {
-    return this.startContent('flow', { flowId });
+  showFlow(match) {
+    return this.startContent('flow', {
+      flowId: match.params.flowId,
+    }, match.signal);
   },
 
-  showFlowFocus(patientId, flowId, focusActionId) {
-    return this.startContent('flow', { flowId, focusActionId });
+  showFlowFocus(match) {
+    const { flowId, actionId } = match.params;
+
+    return this.startContent('flow', {
+      flowId,
+      focusActionId: actionId,
+    }, match.signal);
   },
 
-  showFlowAction(patientId, flowId, actionId, entryTarget) {
-    return this.startContent('action', { flowId, actionId, entryTarget });
+  showPatientForm(match) {
+    return this.startContent('form', {
+      formId: match.params.formId,
+    }, match.signal);
   },
 
-  showPatientForm(patientId, formId) {
-    return this.startContent('form', { formId });
-  },
-
-  startContent(appName, options) {
-    const pageApp = this.getChildApp(appName);
-
+  prepareContent(appName, pageApp, options) {
     this.stopListening(undefined, 'context:change', this.updateContextTrail);
 
     this.setFormExpanded(false);
@@ -155,26 +182,43 @@ export default SubRouterApp.extend({
 
     this.listenTo(pageApp, 'context:change', this.updateContextTrail);
 
-    const startOptions = this.mixinOptions({
+    const startOptions = {
       ...options,
+      layoutState: this.layoutState,
+      patient: this.patient,
       region: this.getView().getRegion('content'),
-    });
-    return this.selectChild(appName, {
-      start: app => {
-        // The outgoing child has stopped. Restore the patient-owned baseline
-        // before the incoming child installs its resources and filters.
-        Radio.request('ws', 'subscribe', this.patient);
-        const started = app.start(startOptions);
-        if (appName !== 'interactions') return started;
-        // The feed owns its loading/error shell; host selection must retain it
-        // through initial request supersession and recoverable failures.
-        started.catch(error => this.handleContentStartFailure(app, startOptions, error));
-        return true;
-      },
+    };
+
+    // Outgoing pages unsubscribe only their own resources, retaining this
+    // patient baseline while the incoming page prepares its subscriptions.
+    Radio.request('ws', 'subscribe', this.patient);
+
+    return startOptions;
+  },
+  startContent(appName, options, signal) {
+    const pageApp = this.getChildApp(appName);
+    const startOptions = this.prepareContent(appName, pageApp, options);
+
+    this.getChildApp('interactions').stop();
+
+    return this.switchTo(appName, {
+      signal,
+      restart: true,
+      options: startOptions,
     }).catch(error => {
       // Failure handlers receive the same shared context as application startup.
-      return this.handleContentStartFailure(pageApp, this.mixinOptions(options), error);
+      return this.handleContentStartFailure(pageApp, startOptions, error);
     });
+  },
+  // The feed owns its loading/error shell and restarts itself, so the host
+  // retains it through initial request supersession and recoverable failures
+  // instead of selecting it with switchTo().
+  startInteractions(interactionsApp, options) {
+    const startOptions = this.prepareContent('interactions', interactionsApp, options);
+    this.clear();
+
+    // The shell is ready immediately; the feed owns its requests and retries.
+    interactionsApp.start(startOptions).catch(error => this.handleContentStartFailure(interactionsApp, startOptions, error));
   },
   handleContentStartFailure(pageApp, options, error) {
     if (!pageApp.handleStartFailure) return handleErrors(error);
