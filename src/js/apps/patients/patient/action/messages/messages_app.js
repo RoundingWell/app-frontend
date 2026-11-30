@@ -9,7 +9,6 @@ import App from 'js/base/app';
 import { compareMessages } from 'js/entities-service/entities/messages';
 
 import { InteractionsLoadingView } from 'js/apps/patients/shared/interactions/interactions-status_views';
-import { isMessagingEnabled } from 'js/apps/patients/shared/messaging/availability';
 import createComposerDraft from 'js/apps/patients/shared/messaging/composer_draft';
 
 import { MessagesErrorView, MessagesView } from './messages_views';
@@ -30,7 +29,7 @@ export default App.extend({
       limit: 25,
     };
 
-    const composerRequest = isMessagingEnabled() && Radio.request('entities', 'fetch:patientFields:model', {
+    const composerRequest = this.isMessagingEnabled() && Radio.request('entities', 'fetch:patientFields:model', {
       _patient: patient.getResource(),
       name: 'messaging',
     }, { signal })
@@ -210,6 +209,12 @@ export default App.extend({
     this.window = { ...this.window, hasOlder, models: uniq(models).sort(compareMessages) };
 
     this.getView().showWindow(this.window);
+  },
+  isMessagingEnabled() {
+    const organizationEnabled = Radio.request('settings', 'get:organization', 'messaging_enabled');
+    const workspaceEnabled = Radio.request('workspace', 'current').get('settings').messaging_enabled;
+
+    return organizationEnabled === true && workspaceEnabled !== false;
   },
   onStop() {
     this.olderController?.abort();
