@@ -1,4 +1,4 @@
-import { get } from 'underscore';
+import { get, has } from 'underscore';
 import { Radio } from 'marionette';
 import handleErrors from 'js/utils/handle-errors';
 
@@ -19,7 +19,7 @@ const WORKLISTS = {
 const isGone = error => get(error, ['response', 'status']) === 410;
 
 function requireWorklist({ params }) {
-  return WORKLISTS[params.worklistId] ?
+  return has(WORKLISTS, params.worklistId) ?
     null :
     {
       name: 'notFound',

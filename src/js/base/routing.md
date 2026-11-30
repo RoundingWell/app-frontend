@@ -45,9 +45,9 @@ to Not Found; Schedule keeps its ordinary error reporting.
 
 Use native Navigation only when it exposes `NavigateEvent.signal`; Safari
 26.0–26.2 uses the History driver. If `URLPattern` is absent, the main
-entrypoint loads its polyfill before importing the app. Browsers with native
-`URLPattern` and formservice do not request it. The other shared router APIs
-are not polyfilled.
+entrypoint loads the polyfill before importing the app. Native `URLPattern`
+skips that import. The independent PDF formservice entry never requests the
+polyfill. Other shared router APIs are not polyfilled.
 
 AppFrame starts Nav in its start hook. Root awaits AppFrame's session startup:
 AppFrame loads the permitted area classes, prepares the initial WorkspaceApp,
