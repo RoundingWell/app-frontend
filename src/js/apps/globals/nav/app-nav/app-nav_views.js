@@ -96,12 +96,12 @@ const MainNavDroplist = Droplist.extend({
   onPicklistSelect({ model }) {
     this.popRegion.empty();
 
-    if (model.get('event') === 'whats-new') return;
+    if (model.get('action') === 'whats-new') return;
 
     this.getState().set('selected', model);
   },
   onSelect({ model }) {
-    if (model.get('event') === 'whats-new') {
+    if (model.get('action') === 'whats-new') {
       this.trigger('show:whatsNew');
       return;
     }
