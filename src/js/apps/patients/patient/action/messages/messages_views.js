@@ -144,6 +144,7 @@ const MessagesView = View.extend({
     this.days = new Backbone.Collection();
     this.currentDate = new Backbone.Model();
     this.onViewportScroll = this.updateCurrentDate.bind(this);
+    this.listenTo(this.getOption('action'), 'change:_state', this.showComposer);
   },
   onAttach() {
     this.getOption('viewport').addEventListener('scroll', this.onViewportScroll, { passive: true });
@@ -191,6 +192,13 @@ const MessagesView = View.extend({
   showComposer() {
     const draft = this.getOption('draft');
     if (!draft) return;
+
+    if (this.getOption('action').isDone()) {
+      this.getRegion('composer').empty();
+      return;
+    }
+
+    if (this.getRegion('composer').hasView()) return;
 
     this.showChildView('composer', new ComposerView({
       model: draft,
