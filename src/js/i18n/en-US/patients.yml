@@ -318,6 +318,15 @@ careOptsFrontend:
           showMore: Show more
           viaSmsAutoReply: via SMS auto-reply
       widgets:
+        messagePatientViews:
+          doNotContact: Do Not Contact
+          loadError: Messaging details could not be loaded.
+          loading: Loading messaging details…
+          noMobileNumber: No mobile number
+          openMessageActions: Open Message Actions
+          optedIn: Opted In
+          optedOut: Opted Out
+          optInStatus: Opt In Status
         recentInteractionsViews:
           interactionsTab: Interactions
           message: Message

@@ -12,10 +12,14 @@ import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
 import { getPatientField } from 'support/api/patient-fields';
 import { getPatient } from 'support/api/patients';
-import { stateTodo } from 'support/api/states';
+import { stateInProgress, stateTodo } from 'support/api/states';
 
 function routeOrganizationMessaging(value) {
-  const settings = getResource(fxTestSettings, 'settings');
+  const settings = _.map(getResource(fxTestSettings, 'settings'), setting => {
+    if (setting.id !== 'sidebar') return setting;
+
+    return { ...setting, attributes: { value: ['demographics', 'message-patient'] } };
+  });
   settings.push({ id: 'messaging_enabled', type: 'settings', attributes: { value } });
 
   cy
@@ -108,6 +112,21 @@ context('patient action messages', function() {
 
         return fx;
       }, 'messaging')
+      .routePanels(fx => {
+        fx.data.push({ id: 'message-patient', type: 'panels', attributes: { slug: 'message-patient', name: 'Message Patient', widgets: ['message-patient'] } });
+
+        return fx;
+      })
+      .routeWidgets(fx => {
+        fx.data.push({ id: 'message-patient', type: 'widgets', attributes: { category: 'messagePatient', slug: 'message-patient', definition: {} } });
+
+        return fx;
+      })
+      .routePatientActions(fx => {
+        fx.data = [];
+
+        return fx;
+      })
       .routeAction(fx => {
         fx.data = action;
         fx.included.push(testPatient);
@@ -211,12 +230,90 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(testAction), flow: getRelationship() },
     });
 
+    const today = dayjs().format('YYYY-MM-DD');
+    const later = dayjs().add(3, 'day').format('YYYY-MM-DD');
+    const urgentAction = getAction({
+      attributes: { name: 'Message Mar 3 - Urgent', tags: ['message'], due_date: today, due_time: '14:15:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    const earlyAction = getAction({
+      attributes: { name: 'Message Feb 28', tags: ['message'], due_date: today, due_time: '09:30:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
+    });
+    const laterAction = getAction({
+      attributes: { name: 'Message Mar 1', tags: ['message'], due_date: later, due_time: '09:00:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
+    });
+    const undatedAction = getAction({
+      attributes: { name: 'Message Feb 20', tags: ['message'], due_date: null, due_time: null },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    const callAction = getAction({
+      attributes: { name: 'Call Patient', tags: [] },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    let releaseField;
+    const field = new Cypress.Promise(resolve => {
+      releaseField = resolve;
+    });
+
     routeOrganizationMessaging(true);
     routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, ...undelivered, inFlow, actionless, scheduled, otherScheduled, draft], testAction, testMessaging, [email, call]);
 
     cy
+      .intercept('GET', '/api/patients/*/fields/messaging', req => {
+        return field.then(() => {
+          req.reply({ body: { data: getPatientField({ attributes: { name: 'messaging', value: testMessaging } }), included: [] } });
+        });
+      })
+      .routePatientActions(fx => {
+        fx.data = [undatedAction, laterAction, callAction, urgentAction, earlyAction];
+        fx.included = [testPatient];
+
+        return fx;
+      })
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
       .wait('@routeAction');
+
+    cy
+      .get('.message-patient__loading')
+      .should('have.attr', 'role', 'status')
+      .and('contain', 'Loading messaging details…')
+      .then(() => releaseField());
+
+    cy
+      .wait('@routePatientActions')
+      .then(({ request }) => {
+        expect(new URL(request.url).searchParams.get('filter[states]')).to.equal(`${ stateTodo.id },${ stateInProgress.id }`);
+      });
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .and('contain', 'Opted In');
+
+    cy
+      .get('.message-patient__actions')
+      .find('.widgets__heading')
+      .should('have.text', 'Open Message Actions');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 4)
+      .then($actions => {
+        expect(_.map($actions, action => action.querySelector('.message-patient__action-name').textContent)).to.deep.equal([
+          'Message Feb 28',
+          'Message Mar 3 - Urgent',
+          'Message Mar 1',
+          'Message Feb 20',
+        ]);
+        expect(_.map($actions, action => action.querySelector('.message-patient__action-details').textContent)).to.deep.equal([
+          'In Progress · 9:30 AM',
+          'To Do · 2:15 PM',
+          `In Progress · ${ dayjs(later).format('MMM D') }`,
+          'To Do',
+        ]);
+      });
 
     cy
       .wait('@routePatientMessages')
@@ -451,6 +548,14 @@ context('patient action messages', function() {
     cy
       .location('pathname')
       .should('equal', `/one/patient/${ testPatient.id }/interactions`);
+
+    cy
+      .contains('.message-patient__action-link', 'Message Mar 3 - Urgent')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ testPatient.id }/action/${ urgentAction.id }`);
   });
 
   specify('send a message', function() {
@@ -1001,6 +1106,10 @@ context('patient action messages', function() {
       .should('have.length', 25)
       .first()
       .should('contain', 'Text 6');
+
+    cy
+      .get('.message-patient__error')
+      .should('have.text', 'Messaging details could not be loaded.');
 
     cy
       .get('.messaging-history')
@@ -1724,6 +1833,17 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .should('not.contain', 'To Omar Porter');
 
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .find('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
+
+    cy
+      .get('.message-patient')
+      .find('.message-patient__actions')
+      .should('not.exist');
+
     routeMessageAction([], testAction, doNotContact, [call]);
 
     cy
@@ -1736,6 +1856,10 @@ context('patient action messages', function() {
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Do Not Contact');
 
+    cy
+      .get('.message-patient__opt-in')
+      .should('have.text', 'Do Not Contact');
+
     routeMessageAction([], testAction, null, [call]);
 
     cy
@@ -1747,6 +1871,10 @@ context('patient action messages', function() {
       .find('.js-input')
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Omar hasn\'t opted in to texts.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('have.text', 'No mobile number');
 
     cy
       .get('.messaging-history__header')
@@ -1788,6 +1916,7 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(regularAction), flow: getRelationship() },
     });
 
+    routeOrganizationMessaging(false);
     routeMessageAction([text]);
 
     cy
@@ -1797,6 +1926,11 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should('contain', 'Texts stay in history');
+
+    cy
+      .get('.patient-sidebar__card')
+      .should('have.length', 1)
+      .and('contain', 'Demographics');
 
     cy
       .get('.patient-action__activity')
@@ -1828,6 +1962,11 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should('contain', 'Texts stay in history');
+
+    cy
+      .get('.patient-sidebar__card')
+      .should('have.length', 1)
+      .and('contain', 'Demographics');
 
     cy
       .get('.messaging-composer')
