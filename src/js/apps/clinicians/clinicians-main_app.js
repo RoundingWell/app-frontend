@@ -13,8 +13,7 @@ export default RouteApp.extend({
       mount: 'cliniciansAll',
     },
   },
-  handleRouteError(error, match, { phase }) {
-    if (phase !== 'start') throw error;
+  handleRouteError(error) {
     Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });

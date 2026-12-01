@@ -88,17 +88,14 @@ context('default routes', function() {
   specify('offers Retry without preparing a workspace when a feature import fails', function() {
     const unhandled = [];
     const workspaceRequest = cy.spy();
+    let areaRequested = false;
+    const areaFailure = new Cypress.Promise(resolve => {
+      releaseArea = resolve;
+    });
 
     cy.intercept('GET', '**/*patients-main_app-*.js', req => {
-      return new Cypress.Promise(resolve => {
-        releaseArea = () => {
-          releaseArea = null;
-          req.reply({
-            statusCode: 503,
-          });
-          resolve();
-        };
-      });
+      areaRequested = true;
+      return areaFailure.then(() => req.reply({ statusCode: 503 }));
     }).as('failedPatientArea');
     cy.intercept('GET', '/api/states', workspaceRequest);
 
@@ -109,7 +106,7 @@ context('default routes', function() {
       },
     });
 
-    cy.wrap(null).should(() => expect(releaseArea).to.be.a('function'));
+    cy.wrap(null).should(() => expect(areaRequested, 'the permitted feature load is held').to.equal(true));
     cy.get('.startup').should('have.attr', 'aria-busy', 'true');
     cy.then(() => releaseArea());
     cy.wait('@failedPatientArea');

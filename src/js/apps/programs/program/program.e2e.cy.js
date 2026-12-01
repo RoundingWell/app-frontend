@@ -6,6 +6,97 @@ import { getProgram } from 'support/api/programs';
 import { getProgramAction } from 'support/api//program-actions';
 
 context('program page', function() {
+  let releaseWorkflows;
+  let workflowResponse;
+
+  afterEach(function() {
+    releaseWorkflows?.();
+    releaseWorkflows = null;
+    const pending = workflowResponse;
+    workflowResponse = null;
+    return pending;
+  });
+
+  specify('restores the edited action after leaving a pending workflow list and returning', function() {
+    const program = getProgram({ attributes: { name: 'Pending workflow program' } });
+    const action = getProgramAction({
+      attributes: { name: 'Current edited action', behavior: 'standard', allowed_uploads: [] },
+      relationships: { program: getRelationship(program) },
+    });
+
+    cy
+      .routeTags()
+      .routeProgram(fx => {
+        fx.data = program;
+        return fx;
+      })
+      .routePrograms(fx => {
+        fx.data = [program];
+        return fx;
+      })
+      .routeProgramAction(fx => {
+        fx.data = action;
+        return fx;
+      })
+      .routeProgramFlows(fx => {
+        fx.data = [];
+        return fx;
+      })
+      .intercept('GET', `/api/programs/${ program.id }/actions*`, req => {
+        workflowResponse = new Promise(resolve => {
+          releaseWorkflows = () => {
+            releaseWorkflows = null;
+            req.reply({ body: { data: [action], included: [] } });
+            resolve();
+          };
+        });
+        return workflowResponse;
+      })
+      .visit(`/program/${ program.id }/action/${ action.id }`);
+
+    cy
+      .wrap(null)
+      .should(() => expect(releaseWorkflows, 'the background workflow list is held').to.be.a('function'));
+
+    cy
+      .contains('button', 'Admin Tools')
+      .click();
+
+    cy
+      .get('.picklist')
+      .contains('Programs')
+      .click();
+
+    cy
+      .get('.card-list__item')
+      .should('contain', program.attributes.name);
+
+    cy
+      .then(() => releaseWorkflows());
+
+    cy
+      .then(() => workflowResponse);
+
+    cy
+      .get('.sidebar')
+      .should('not.exist');
+
+    cy
+      .routeProgramActions(fx => {
+        fx.data = [action];
+        return fx;
+      })
+      .go('back');
+
+    cy
+      .get('.action-card')
+      .should($cards => {
+        const $selected = $cards.filter('.is-selected');
+        expect($selected, 'the reentered list selects the current edited action').to.have.length(1);
+        expect($selected.text()).to.contain(action.attributes.name);
+      });
+  });
+
   specify('context trail', function() {
     const testProgram = getProgram({
       attributes: {
