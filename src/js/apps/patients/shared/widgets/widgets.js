@@ -4,10 +4,9 @@ import { Radio, View } from 'marionette';
 
 import dayjs from 'dayjs';
 
-import Handlebars from 'handlebars/dist/cjs/handlebars';
-
 import 'scss/modules/buttons.scss';
 
+import compileWidgetTemplate from './widget-template';
 import InteractionsWidgetView from './interactions_view';
 
 import './widgets.scss';
@@ -17,13 +16,13 @@ function getWrapperTemplate(definition) {
 
   if (!template) return;
 
-  return { wrapperTemplate: Handlebars.compile(template) };
+  return { wrapperTemplate: compileWidgetTemplate(template) };
 }
 
 function getTemplate(definition) {
   const template = get(definition, 'template');
 
-  return Handlebars.compile(template || '');
+  return compileWidgetTemplate(template || '');
 }
 
 function getWidgetDefinition(widget, definition) {
@@ -58,7 +57,7 @@ const widgets = {
   widget: View.extend({
     className: 'widgets__value',
     initialize() {
-      this.template = Handlebars.compile(this.template);
+      this.template = compileWidgetTemplate(this.template);
     },
     serializeData() {
       return this.getOption('values');
