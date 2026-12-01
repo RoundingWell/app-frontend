@@ -4187,6 +4187,48 @@ context('patient interactions', function() {
       .should('have.class', 'patient-interactions__date-button');
 
     cy
+      .get('.patient-interactions__toolbar-date .js-date-button')
+      .click();
+
+    cy
+      .contains('.js-picklist-item', 'Jump to a specific date')
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal')
+      .should('be.focused');
+
+    const replacementFocus = [];
+
+    cy
+      .window()
+      .then(win => {
+        const recordFocus = event => replacementFocus.push(event.target);
+        win.document.addEventListener('focusin', recordFocus);
+        fixtures.defer(() => win.document.removeEventListener('focusin', recordFocus));
+      });
+
+    cy
+      .get('body')
+      .type('/');
+
+    cy
+      .window()
+      .then(win => new Cypress.Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve))));
+
+    cy
+      .get('.patient-search__input')
+      .should('be.focused')
+      .then($input => {
+        expect(replacementFocus, 'Patient Search acquired focus').to.include($input[0]);
+        expect(filter(replacementFocus, element => element.classList.contains('patient-interactions__date-button')), 'the calendar never takes focus behind Patient Search').to.have.length(0);
+      });
+
+    cy
+      .get('.patient-search__close--mobile')
+      .click();
+
+    cy
       .get('.patient-interactions__toolbar-date .patient-interactions__date-button')
       .click();
 
