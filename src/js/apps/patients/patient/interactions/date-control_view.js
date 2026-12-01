@@ -140,7 +140,7 @@ const InteractionDateControlView = View.extend({
       this.dateModal = null;
       // History can close the modal before the outgoing control detaches.
       window.requestAnimationFrame(() => {
-        if (this.isAttached()) this.focusDate();
+        if (this.isAttached() && document.activeElement === document.body) this.focusDate();
       });
     });
     Radio.request('modal', 'show:custom', modal);
