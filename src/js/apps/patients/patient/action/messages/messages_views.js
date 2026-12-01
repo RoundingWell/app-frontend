@@ -1,6 +1,6 @@
 import Backbone from 'backbone';
 import dayjs from 'dayjs';
-import { filter, groupBy, isEqual, map } from 'underscore';
+import { filter, groupBy, map } from 'underscore';
 import hbs from 'handlebars-inline-precompile';
 import { View, CollectionView } from 'marionette';
 
@@ -11,7 +11,7 @@ import i18n from 'js/i18n';
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import ComposerView from 'js/apps/patients/shared/messaging/composer_view';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
-import { getMessageFailure, getMessageSender, getSendStatus, isAutoReply } from 'js/apps/patients/shared/messaging/message-display';
+import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
 
 import LayoutTemplate from './layout.hbs';
 
@@ -31,23 +31,14 @@ const DayMessagesView = CollectionView.extend({
   },
   updateGrouping() {
     const patient = this.getOption('patient');
-    const keys = this.collection.map(model => {
-      if (model.get('status') === 'scheduled' || isAutoReply(model)) return false;
-
-      return [model.get('direction'), getMessageSender(model, patient), model.get('_action')?.id];
-    });
-
-    const canGroup = (left, right) => {
-      const model = this.collection.at(left);
-      const failed = getSendStatus(model) === 'failed' || !!getMessageFailure(model);
-
-      return !!keys[left] && !!keys[right] && !failed && isEqual(keys[left], keys[right]);
-    };
 
     this.children.each(view => {
       const index = this.collection.indexOf(view.model);
 
-      view.setGrouping(index > 0 && canGroup(index - 1, index), canGroup(index, index + 1));
+      view.setGrouping(
+        index > 0 && canGroupMessages(this.collection.at(index - 1), view.model, patient),
+        canGroupMessages(view.model, this.collection.at(index + 1), patient),
+      );
     });
   },
 });

@@ -1,3 +1,4 @@
+import { isEqual } from 'underscore';
 import { Radio } from 'marionette';
 
 import i18n from 'js/i18n';
@@ -28,4 +29,19 @@ export function isAutoReply(model) {
 
 export function getSendStatus(model) {
   return model.get('send_status') || (model.get('status') === 'queued' ? 'sending' : undefined);
+}
+
+function getGroupKey(model, patient) {
+  if (model.get('status') === 'scheduled' || isAutoReply(model)) return;
+
+  return [model.get('direction'), getMessageSender(model, patient), model.get('_action')?.id];
+}
+
+export function canGroupMessages(left, right, patient) {
+  if (!left || !right) return false;
+  if (getSendStatus(left) === 'failed' || getMessageFailure(left)) return false;
+
+  const key = getGroupKey(left, patient);
+
+  return !!key && isEqual(key, getGroupKey(right, patient));
 }

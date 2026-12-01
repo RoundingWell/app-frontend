@@ -251,23 +251,67 @@ context('patient interactions', function() {
       });
 
     const author = getClinician({ attributes: { name: 'Jessica Davenport' } });
+    const textAction = getAction({ attributes: { name: 'Message Sep 25' }, relationships: { patient: getRelationship(patient) } });
+    const textFlow = getFlow({ attributes: { name: 'Welcome Home Outreach' }, relationships: { patient: getRelationship(patient) } });
+    const otherFlow = getFlow({ attributes: { name: 'Discharge Follow-up' }, relationships: { patient: getRelationship(patient) } });
+    const patientName = `${ patient.attributes.first_name } ${ patient.attributes.last_name }`;
+    const sentText = (minute, attributes, relationships = {}) => getMessage({
+      attributes: { direction: 'outbound', status: 'sent', phone: '+16155550190', sort_at: `2026-09-25T10:0${ minute }:00Z`, ...attributes },
+      relationships: { author: getRelationship(author), action: getRelationship(textAction), ...relationships },
+    });
     const linked = [
-      getMessage({ attributes: { direction: 'outbound', status: 'sent', body: 'Linked outbound text.', phone: '+16155550190' }, relationships: { author: getRelationship(author) } }),
-      getMessage({ attributes: { direction: 'inbound', status: 'received', body: 'Linked patient reply.', phone: '+16155550190' } }),
-      getMessage({ attributes: { direction: 'outbound', status: 'failed', body: 'Linked failed text.', phone: '+16155550190', failure_reason: { code: 'not_opted_in' } } }),
+      sentText(0, { body: 'Linked outbound text.' }),
+      sentText(1, { body: `Linked follow-up text. ${ 'More detail. '.repeat(80) }` }),
+      sentText(2, { direction: 'inbound', status: 'received', body: 'Linked patient reply.' }, { author: getRelationship() }),
+      sentText(3, { body: 'Linked auto-reply.', reason: 'auto_reply' }, { author: getRelationship() }),
+      sentText(4, { status: 'failed', body: 'Linked failed text.', failure_reason: { code: 'not_opted_in' } }),
+      sentText(5, { status: 'scheduled', body: 'Linked scheduled text.' }),
+      sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { action: getRelationship(), author: getRelationship() }),
+      sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { action: getRelationship(), author: getRelationship() }),
     ];
-    const linkedRows = map(linked, (message, index) => getInteraction({
-      attributes: { channel: 'message', direction: message.attributes.direction, metadata: { message_id: message.id }, occurred_at: `2026-09-25T10:0${ index }:00Z` },
-      relationships: { message: getRelationship(message) },
-    }));
+    const linkedRows = map(linked, message => {
+      const scheduled = message.attributes.status === 'scheduled';
+      const time = message.attributes.sort_at;
+      return getInteraction({
+        attributes: { channel: 'message', direction: message.attributes.direction, metadata: { message_id: message.id }, occurred_at: scheduled ? null : time, expected_at: scheduled ? time : null },
+        relationships: {
+          message: getRelationship(message),
+          action: getRelationship(message.relationships.action.data ? textAction : null),
+          flow: getRelationship(message.relationships.action.data ? null : (message === linked[7] ? otherFlow : textFlow)),
+        },
+      });
+    });
 
     cy
-      .routePatientInteractions(fx => {
-        fx.data = linkedRows;
-        fx.included = [...linked, author];
+      .routesForPatientAction()
+      .routePatient(fx => {
+        fx.data = patient;
         return fx;
       })
-      .visit(`/patient/${ patient.id }/interactions`);
+      .routePatientByAction(fx => {
+        fx.data = patient;
+        return fx;
+      })
+      .routePatientInteractions(fx => {
+        fx.data = linkedRows;
+        fx.included = [...linked, author, textAction, textFlow, otherFlow];
+        return fx;
+      })
+      .routeAction(fx => {
+        fx.data = textAction;
+        return fx;
+      })
+      .routeFlow(fx => {
+        fx.data = textFlow;
+        return fx;
+      })
+      .routeFlowActions()
+      .routePatientByFlow(fx => {
+        fx.data = patient;
+        return fx;
+      })
+      .routeFlowActivity()
+      .visit(`/patient/${ patient.id }/interactions/${ linkedRows[1].id }`);
 
     cy
       .wait('@routePatientInteractions')
@@ -276,36 +320,129 @@ context('patient interactions', function() {
       .should('contain', 'include=action.flow,flow,message.author');
 
     cy
-      .contains('.patient-interactions__item', 'Linked outbound text.')
-      .should('contain', 'Jessica Davenport');
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('have.class', 'messaging-card--continues')
+      .and('not.have.class', 'messaging-card--continuation')
+      .find('.messaging-card__sender')
+      .should('contain', 'Jessica Davenport')
+      .and('contain', 'via SMS');
 
     cy
-      .contains('.patient-interactions__item', 'Linked patient reply.')
-      .should('contain', '+16155550190');
+      .contains('.messaging-card', 'Linked outbound text.')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Message Sep 25');
 
     cy
-      .contains('.patient-interactions__item', 'Linked failed text.')
+      .contains('.patient-interactions__message', 'Linked follow-up text.')
+      .should('have.class', 'is-selected')
+      .find('.messaging-card')
+      .should('have.class', 'messaging-card--selected')
+      .and('have.class', 'messaging-card--continuation')
+      .and('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Linked patient reply.')
+      .should('not.have.class', 'messaging-card--continuation')
+      .find('.messaging-card__sender strong')
+      .should('have.text', patientName);
+
+    cy
+      .contains('.messaging-card', 'Linked auto-reply.')
+      .should('have.class', 'messaging-card--auto-reply')
+      .and('not.have.class', 'messaging-card--continuation')
+      .and('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Linked failed text.')
       .should('contain', 'Not delivered')
-      .find('.patient-interactions__send-error')
+      .and('not.have.class', 'messaging-card--continues')
+      .find('.messaging-card__error')
       .should('have.text', 'Not delivered to (615) 555-0190. Patient opted out of texts.');
+
+    cy
+      .contains('.messaging-card', 'Linked scheduled text.')
+      .should('have.class', 'messaging-card--scheduled')
+      .and('not.have.class', 'messaging-card--continuation')
+      .and('contain', 'Scheduled');
+
+    cy
+      .contains('.messaging-card', 'Other flow text.')
+      .should('not.have.class', 'messaging-card--continuation')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Discharge Follow-up');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .find('.js-show-more')
+      .click();
 
     cy
       .sendWs({
         category: 'MetadataUpdated',
-        resource: { type: 'interactions', id: linkedRows[0].id },
-        payload: { patient: { type: 'patients', id: patient.id }, attributes: { metadata: { message_id: linked[0].id, failed_at: '2026-09-25T10:05:00Z', failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } } } },
+        resource: { type: 'interactions', id: linkedRows[1].id },
+        payload: { patient: { type: 'patients', id: patient.id }, attributes: { metadata: { message_id: linked[1].id, failed_at: '2026-09-25T10:05:00Z', failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } } } },
       });
 
     cy
-      .contains('.patient-interactions__item', 'Linked outbound text.')
-      .find('.patient-interactions__send-error')
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .should('have.class', 'messaging-card--continuation')
+      .find('.messaging-card__error')
       .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .find('.js-show-more')
+      .should('not.exist');
+
+    cy
+      .sendWs({
+        category: 'StateChanged',
+        resource: { type: 'messages', id: linked[0].id },
+        payload: {
+          patient: { type: 'patients', id: patient.id },
+          action: getRelationship(textAction).data,
+          author: getRelationship(author).data,
+          attributes: { ...linked[0].attributes, status: 'failed', failed_at: '2026-09-25T10:05:00Z', failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } },
+        },
+      });
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('not.have.class', 'messaging-card--continues')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .should('not.have.class', 'messaging-card--continuation');
 
     cy
       .get('.patient-interactions-preview__sender')
       .should($senders => {
         expect($senders.toArray().map(sender => sender.textContent.trim())).to.include.members(['Jessica Davenport', '+16155550190']);
       });
+
+    cy
+      .contains('.messaging-card', 'Linked flow text.')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Welcome Home Outreach')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ patient.id }/flow/${ textFlow.id }`);
+
+    cy
+      .go('back');
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .find('.js-work')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ patient.id }/action/${ textAction.id }`);
   });
 
   specify('limits anchored one-item pages with included and filtered-out pivots', function() {

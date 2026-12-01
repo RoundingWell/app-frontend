@@ -1,7 +1,7 @@
 .messaging-card {
   display: flex;
   font-size: 14px;
-  gap: 16px;
+  gap: var(--messaging-card-gap, 16px);
   line-height: 20px;
   min-width: 0;
   padding-bottom: 16px;
@@ -199,4 +199,26 @@
   color: color(red);
   font-size: 12px;
   margin: 4px 0 0;
+}
+
+.messaging-card--selected .messaging-card__bubble {
+  border-color: transparent;
+  position: relative;
+
+  &::after {
+    border: 1px solid var(--color-interactive);
+    border-radius: inherit;
+    content: '';
+    inset: -0.5px;
+    pointer-events: none;
+    position: absolute;
+  }
+}
+
+.messaging-card--selected.messaging-card--continuation .messaging-card__bubble::after {
+  border-top: 0;
+}
+
+.messaging-card--selected.messaging-card--continues .messaging-card__bubble::after {
+  border-bottom: 0;
 }
