@@ -24,16 +24,9 @@ export default App.extend({
 
     return Radio.request('entities', 'widgets:collection', deIDdWidgets);
   },
-  // Dropping the widget here also hides a panel that holds only this widget.
   isAvailable(widget) {
     if (widget.get('category') !== 'messagePatient') return true;
 
-    return this.isMessagingEnabled();
-  },
-  isMessagingEnabled() {
-    const organizationEnabled = Radio.request('settings', 'get:organization', 'messaging_enabled');
-    const workspaceEnabled = Radio.request('workspace', 'current').get('settings').messaging_enabled;
-
-    return organizationEnabled === true && workspaceEnabled !== false;
+    return Radio.request('settings', 'messaging:enabled');
   },
 });
