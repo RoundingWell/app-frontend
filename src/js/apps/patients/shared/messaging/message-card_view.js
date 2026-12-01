@@ -25,7 +25,7 @@ const MessageCardView = View.extend({
       isScheduled: this.model.get('status') === 'scheduled',
       isAutoReply: isAutoReply(this.model),
       sendStatus: getSendStatus(this.model),
-      deliveryFailure: getMessageFailure(this.model),
+      deliveryFailure: this.getOption('deliveryFailure') || getMessageFailure(this.model),
       timestamp: this.model.get('sort_at'),
       // Same rule as long call notes on the Interactions page (FE-241).
       collapsible: body?.length > 900,
@@ -36,9 +36,17 @@ const MessageCardView = View.extend({
   },
   getWorkName() {
     const action = this.model.getAction();
-    if (!action || action.id === this.getOption('currentActionId')) return;
+    if (!action) return this.getOption('flow')?.get('name');
+    if (action.id === this.getOption('currentActionId')) return;
 
     return action.get('name');
+  },
+  setDeliveryFailure(deliveryFailure) {
+    this.options.deliveryFailure = deliveryFailure;
+    this.render();
+  },
+  setSelected(selected) {
+    this.el.classList.toggle('messaging-card--selected', selected);
   },
   setGrouping(continuation, continues) {
     this.el.classList.toggle('messaging-card--continuation', continuation);
@@ -60,6 +68,12 @@ const MessageCardView = View.extend({
   onClickWork() {
     const patientId = this.getOption('patient').id;
     const action = this.model.getAction();
+
+    if (!action) {
+      Radio.trigger('event-router', 'patient:flow', patientId, this.getOption('flow').id);
+      return;
+    }
+
     const flow = action.getFlow();
 
     if (!flow) {
