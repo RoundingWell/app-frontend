@@ -9,6 +9,7 @@ import Handlebars from 'handlebars/dist/cjs/handlebars';
 import 'scss/modules/buttons.scss';
 
 import InteractionsWidgetView from './interactions_view';
+import MessagePatientWidgetView from './message-patient/message-patient_view';
 
 import './widgets.scss';
 
@@ -84,6 +85,7 @@ const widgets = {
     template: hbs`{{formatMessage (intlGet "patients.widgets.widgets.sex") sex=sex}}`,
   },
   interactions: InteractionsWidgetView,
+  messagePatient: MessagePatientWidgetView,
   status: View.extend({
     template: hbs`<span class="widgets__status-{{ status }}">{{formatMessage (intlGet "patients.widgets.widgets.status") status=status}}</span>`,
     initialize() {

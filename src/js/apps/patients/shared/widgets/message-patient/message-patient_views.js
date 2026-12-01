@@ -1,0 +1,108 @@
+import dayjs from 'dayjs';
+import hbs from 'handlebars-inline-precompile';
+import { Radio, View, CollectionView } from 'marionette';
+
+import 'scss/modules/loader.scss';
+import 'scss/modules/skeleton.scss';
+
+import { alphaSort } from 'js/utils/sorting';
+
+import '../widgets.scss';
+import './message-patient.scss';
+
+const MessagePatientActionView = View.extend({
+  tagName: 'li',
+  className: 'message-patient__action',
+  template: hbs`
+    <button class="message-patient__action-link js-action" type="button">
+      <span class="message-patient__action-name">{{ name }}</span>
+      <span class="message-patient__action-details">{{ stateName }}{{#if due_date}} · {{#if isDueToday}}{{formatDateTime due_time "TIME" inputFormat="HH:mm:ss"}}{{else}}{{formatDateTime due_date "SHORT" inputFormat="YYYY-MM-DD"}}{{/if}}{{/if}}</span>
+    </button>
+  `,
+  ui: { action: '.js-action' },
+  triggers: { 'click @ui.action': 'click:action' },
+  onClickAction() {
+    Radio.trigger('event-router', 'patient:action', this.getOption('patientId'), this.model.id);
+  },
+  templateContext() {
+    const dueTime = this.model.get('due_time');
+
+    return {
+      stateName: this.model.getState().get('name'),
+      isDueToday: dueTime && dayjs(this.model.get('due_date')).isSame(dayjs(), 'day'),
+    };
+  },
+});
+
+const MessagePatientActionsView = CollectionView.extend({
+  className: 'message-patient__actions',
+  template: hbs`
+    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.openMessageActions }}</div>
+    <ul class="message-patient__action-list" data-actions-region></ul>
+  `,
+  childViewContainer: '[data-actions-region]',
+  childView: MessagePatientActionView,
+  viewComparator(viewA, viewB) {
+    const dueA = viewA.model.get('due_date');
+    const dueB = viewB.model.get('due_date');
+
+    if (dueA === dueB) return alphaSort('asc', viewA.model.get('due_time'), viewB.model.get('due_time'), '24');
+
+    return alphaSort('asc', dueA, dueB, '9999');
+  },
+  childViewOptions() {
+    return { patientId: this.getOption('patientId') };
+  },
+});
+
+const MessagePatientView = View.extend({
+  className: 'message-patient',
+  template: hbs`
+    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.optInStatus }}</div>
+    <div class="message-patient__opt-in">
+      {{~#if isDnc}}{{ @intl.patients.shared.widgets.messagePatientViews.doNotContact }}{{else if phone}}
+        {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.optedIn }}</span>{{/if}}
+        <span class="message-patient__phone">{{formatPhoneNumber phone}}</span>
+      {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noMobileNumber }}{{/if~}}
+    </div>
+    <div data-actions-region></div>
+  `,
+  regions: { actions: '[data-actions-region]' },
+  templateContext() {
+    const { phone, status } = this.getOption('messaging') || {};
+
+    return {
+      phone,
+      isDnc: status === 'dnc',
+      isOptedOut: status === 'opted_out',
+    };
+  },
+  onRender() {
+    if (!this.collection.length) return;
+
+    this.showChildView('actions', new MessagePatientActionsView({
+      collection: this.collection,
+      patientId: this.getOption('patientId'),
+    }));
+  },
+});
+
+const MessagePatientLoadingView = View.extend({
+  className: 'loader message-patient__loading',
+  attributes: { 'role': 'status', 'aria-busy': 'true' },
+  template: hbs`
+    <span class="loader__text">{{ @intl.patients.shared.widgets.messagePatientViews.loading }}</span>
+    <div aria-hidden="true">
+      <span class="skeleton-loading__shape message-patient__loading-line"></span>
+      <span class="skeleton-loading__shape message-patient__loading-line"></span>
+    </div>
+  `,
+});
+
+const MessagePatientErrorView = View.extend({
+  className: 'message-patient__error',
+  attributes: { role: 'alert' },
+  template: hbs`{{ @intl.patients.shared.widgets.messagePatientViews.loadError }}`,
+});
+
+export { MessagePatientView, MessagePatientLoadingView, MessagePatientErrorView };
