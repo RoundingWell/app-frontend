@@ -13,6 +13,7 @@ export default View.extend({
     this.messagePatientApp.stop();
     this.messagePatientApp.start({
       patient: this.model,
+      programActionId: this.getOption('program_action_id'),
       region: this.getRegion('messagePatient'),
     }).catch(error => this.messagePatientApp.handleStartFailure(error));
   },

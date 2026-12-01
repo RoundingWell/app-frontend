@@ -66,8 +66,11 @@ const MessagePatientView = View.extend({
       {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noMobileNumber }}{{/if~}}
     </div>
     <div data-actions-region></div>
+    {{#if canMessagePatient}}<button class="button button--primary message-patient__button js-message-patient" type="button" {{#unless isOptedIn}}disabled{{/unless}}>{{far "paper-plane-top"}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.messagePatient }}</span></button>{{/if}}
   `,
   regions: { actions: '[data-actions-region]' },
+  ui: { messagePatient: '.js-message-patient' },
+  triggers: { 'click @ui.messagePatient': 'click:messagePatient' },
   templateContext() {
     const { phone, status } = this.getOption('messaging') || {};
 
@@ -75,7 +78,12 @@ const MessagePatientView = View.extend({
       phone,
       isDnc: status === 'dnc',
       isOptedOut: status === 'opted_out',
+      isOptedIn: status === 'opted_in',
+      canMessagePatient: this.getOption('canMessagePatient'),
     };
+  },
+  setMessagePatientDisabled(isDisabled) {
+    this.getUI('messagePatient')[0].disabled = isDisabled;
   },
   onRender() {
     if (!this.collection.length) return;
