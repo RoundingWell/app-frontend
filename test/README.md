@@ -34,12 +34,13 @@ Reports can be found in `coverage/`.
 
 The configured source scope comes from [`.nycrc.json`](../.nycrc.json), shared
 through [`config/coverage.cjs`](../config/coverage.cjs) with Vite instrumentation.
-Component collection additionally drops `src/js/apps/**` and
-`src/js/entities-service/**` in
-[`scripts/cypress-coverage-events.js`](../scripts/cypress-coverage-events.js).
-Component totals therefore describe a narrower scope. Full coverage combines
-E2E and component data; application and entity-service coverage must come from
-E2E. Neither an executed branch nor 100% coverage proves a meaningful assertion.
+Component collection drops `src/js/apps/**` and `src/js/entities-service/**` in
+[`scripts/cypress-coverage-events.js`](../scripts/cypress-coverage-events.js),
+except for the pure, colocated `widget-template.js` interpreter. Its component
+spec exercises the template language independently of the UI. Widget rendering
+and other application flows, and entity services, still get their coverage from
+E2E. Full coverage combines both reports. Neither an executed branch nor 100%
+coverage proves a meaningful assertion.
 
 For full local verification, start with clean coverage output and run
 `npm run coverage`, which clears `.nyc_output` and `coverage`, runs both suites,
