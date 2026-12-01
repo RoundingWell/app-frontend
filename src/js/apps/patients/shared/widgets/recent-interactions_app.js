@@ -19,7 +19,8 @@ export default App.extend({
   },
   prepareStart({ patient }, { signal }) {
     return Radio.request('entities', 'fetch:interactions:collection:byPatient', {
-      patientId: patient.id, limit: 3,
+      patientId: patient.id,
+      limit: 3,
     }, { signal });
   },
   onStart(app, options, collection) {

@@ -1288,7 +1288,8 @@ context('Patient Action Form', function() {
             key: 'fields.survey',
             type: 'survey',
             input: true,
-          });
+          },
+        );
         return fx;
       })
       .routeFormActionFields(fx => {

@@ -60,15 +60,11 @@ export default App.extend({
     this.showView(new ActionLoadingView());
   },
   prepareStart({ actionId, flowId }, { signal }) {
-    const actionRequest = tagRequestFailure('action',
-      Radio.request('entities', 'fetch:actions:model', actionId, { signal }),
-    );
+    const actionRequest = tagRequestFailure('action', Radio.request('entities', 'fetch:actions:model', actionId, { signal }));
 
     if (!flowId) return Promise.all([actionRequest, null]);
 
-    const flowRequest = tagRequestFailure('flow',
-      Radio.request('entities', 'fetch:flows:model', flowId, { signal }),
-    );
+    const flowRequest = tagRequestFailure('flow', Radio.request('entities', 'fetch:flows:model', flowId, { signal }));
 
     return Promise.all([actionRequest, flowRequest]);
   },

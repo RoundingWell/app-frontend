@@ -159,7 +159,8 @@ export default App.extend({
         /* istanbul ignore next: Don't test BE errors */
         ({ responseData }) => {
           this.send(message, { error: responseData }, requestId);
-        });
+        },
+      );
   },
   fetchPatientsBy(filter, requestId) {
     const message = 'fetch:patientsBy';
@@ -174,7 +175,8 @@ export default App.extend({
         /* istanbul ignore next: Don't test BE errors */
         ({ responseData }) => {
           this.send(message, { error: responseData }, requestId);
-        });
+        },
+      );
   },
   updateField({ fieldName, value }, requestId) {
     const field = Radio.request('entities', 'patientFields:model', {

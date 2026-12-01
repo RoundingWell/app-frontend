@@ -48,8 +48,7 @@ export function hasInteractionCardContent(model) {
   if (hasInteractionChannelHeading(model) || group === 'appointments' || getInteractionSummary(model)) return true;
   if (group !== 'visits') return false;
   const metadata = model.get('metadata') || {};
-  return some([metadata.patient_class, metadata.facility, metadata.admitted_at,
-    metadata.admit_reason, metadata.discharged_at], Boolean);
+  return some([metadata.patient_class, metadata.facility, metadata.admitted_at, metadata.admit_reason, metadata.discharged_at], Boolean);
 }
 
 export function getSenderName(model, metadata) {
