@@ -143,6 +143,11 @@
     "uuid": "^14.0.3",
     "@roundingwell/icons": "git+https://github.com/RoundingWell/pkg-icons.git#86589b767454105b86568781dc1be7f55f83b91c"
   },
+  "overrides": {
+    "nyc": {
+      "glob@^13.0.6": "^14.0.6"
+    }
+  },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "^4.68.8"
   }
