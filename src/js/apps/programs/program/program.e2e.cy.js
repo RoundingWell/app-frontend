@@ -1,3 +1,5 @@
+import { find } from 'underscore';
+
 import { testTs } from 'helpers/test-timestamp';
 
 import { getRelationship } from 'helpers/json-api';
@@ -18,9 +20,15 @@ context('program page', function() {
   });
 
   specify('restores the edited action after leaving a pending workflow list and returning', function() {
+    let fetchRequests;
+    let outgoingFetch;
     const program = getProgram({ attributes: { name: 'Pending workflow program' } });
     const action = getProgramAction({
       attributes: { name: 'Current edited action', behavior: 'standard', allowed_uploads: [] },
+      relationships: { program: getRelationship(program) },
+    });
+    const freshAction = getProgramAction({
+      attributes: { name: 'Only returned by the fresh list', behavior: 'standard', allowed_uploads: [] },
       relationships: { program: getRelationship(program) },
     });
 
@@ -52,11 +60,22 @@ context('program page', function() {
         });
         return workflowResponse;
       })
-      .visit(`/program/${ program.id }/action/${ action.id }`);
+      .visit(`/program/${ program.id }/action/${ action.id }`, {
+        onBeforeLoad(win) {
+          fetchRequests = cy.spy(win, 'fetch');
+        },
+      });
 
     cy
       .wrap(null)
       .should(() => expect(releaseWorkflows, 'the background workflow list is held').to.be.a('function'));
+
+    cy
+      .then(() => {
+        const request = find(fetchRequests.getCalls(), call => String(call.args[0]).includes(`/api/programs/${ program.id }/actions`));
+        expect(request, 'the held list uses the application fetch').to.exist;
+        outgoingFetch = request.returnValue.then(() => 'fulfilled', error => error.name);
+      });
 
     cy
       .contains('button', 'Admin Tools')
@@ -78,12 +97,16 @@ context('program page', function() {
       .then(() => workflowResponse);
 
     cy
+      .then(() => outgoingFetch)
+      .should('equal', 'AbortError');
+
+    cy
       .get('.sidebar')
       .should('not.exist');
 
     cy
       .routeProgramActions(fx => {
-        fx.data = [action];
+        fx.data = [action, freshAction];
         return fx;
       })
       .go('back');
@@ -91,6 +114,8 @@ context('program page', function() {
     cy
       .get('.action-card')
       .should($cards => {
+        expect($cards, 'the fresh list cannot be satisfied by the cancelled response').to.have.length(2);
+        expect($cards.text()).to.contain(freshAction.attributes.name);
         const $selected = $cards.filter('.is-selected');
         expect($selected, 'the reentered list selects the current edited action').to.have.length(1);
         expect($selected.text()).to.contain(action.attributes.name);
