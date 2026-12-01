@@ -28,8 +28,7 @@ export default RouteApp.extend({
       mount: 'programflow',
     },
   },
-  handleRouteError(error, match, { mount, phase }) {
-    if (phase !== 'start') throw error;
+  handleRouteError(error, match, { mount }) {
     if (mount === 'programflow') {
       Radio.request('router', 'navigate:event', 'notFound', {}, { history: 'replace' });
       return;
