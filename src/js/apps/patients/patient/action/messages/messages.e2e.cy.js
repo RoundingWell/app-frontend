@@ -1308,6 +1308,8 @@ context('patient action messages', function() {
         if (!isNewestMessagesRequest(req)) return;
         newestRequests += 1;
 
+        if (newestRequests === 2) req.alias = 'routeMovedMessages';
+
         if (newestFails) {
           req.alias = 'routeNewestMessagesError';
           req.reply({ forceNetworkError: true });
@@ -1416,7 +1418,9 @@ context('patient action messages', function() {
         expect(newestRequests).to.equal(2);
       });
 
+    // The moved text's load returns the texts saved before the delete; let it land first.
     cy
+      .wait('@routeMovedMessages')
       .then(() => {
         texts.splice(texts.indexOf(mistake), 1);
       });
@@ -1571,9 +1575,10 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .find('.messaging-card')
-      .should('have.length', 30)
-      .last()
-      .should('contain', 'Hello?')
+      .should($cards => {
+        expect($cards).to.have.length(30);
+        expect($cards.last()).to.contain('Hello?');
+      })
       .then(() => {
         texts.splice(texts.indexOf(oldest), 1);
       });
