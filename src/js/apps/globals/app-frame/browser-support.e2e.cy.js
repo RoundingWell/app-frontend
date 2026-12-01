@@ -105,5 +105,30 @@ context('startup browser requirements', function() {
     cy.go('back');
     cy.get('.worklist-list-page').should('be.visible');
     cy.location('pathname').should('equal', '/one/worklist/owned-by');
+
+    cy
+      .intercept('GET', '**/*-router-history-*.js')
+      .as('historyWithoutNavigateEvent')
+      .visit({
+        noWait: true,
+        onBeforeLoad(win) {
+          expect(win.navigation.navigate).to.be.a('function');
+          Object.defineProperty(win, 'NavigateEvent', {
+            value: undefined,
+            configurable: true,
+          });
+        },
+      });
+
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.get('@historyWithoutNavigateEvent.all').should('have.length', 1);
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+
+    cy.window().then(win => win.Radio.request('router', 'navigate', 'schedule'));
+    cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
+    cy.go('back');
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
   });
 });

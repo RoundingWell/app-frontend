@@ -28,9 +28,8 @@ export default RouteApp.extend({
     this.getChildApp('nav').start({ region: navRegion });
   },
   async startSession(options, signal) {
-    const started = await this.start(options);
+    await this.start(options);
     signal.throwIfAborted();
-    if (!started) return;
 
     try {
       const workspace = Radio.request('workspace', 'current');

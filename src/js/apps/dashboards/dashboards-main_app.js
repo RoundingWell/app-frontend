@@ -26,8 +26,7 @@ export default RouteApp.extend({
       restart: true,
     },
   },
-  handleRouteError(error, match, { phase, select }) {
-    if (phase !== 'start') throw error;
+  handleRouteError(error, match, { select }) {
     if (select === 'dashboard') {
       Radio.request('alert', 'show:error', intl.dashboards.dashboardApp.notFound);
       Radio.request('router', 'navigate:event', 'dashboards:all');
