@@ -116,11 +116,14 @@ Below is an example of a more advanced wrapper template:
 * dob
 * sex
 * interactions
+* messagePatient
 * status
 * divider
 * workspaces
 
 The `interactions` category renders the patient’s three most recent interactions and a link to the full page. Add an `interactions` widget slug to a patient panel listed in the `sidebar` setting. It does not require widget `values`; the widget fetches the patient's interactions directly.
+
+The `messagePatient` category shows the patient's texting opt-in status (from the `messaging` patient field) and links to their open `message`-tagged actions. It does not require widget `values`. It is hidden, along with a panel that holds only this widget, when messaging is off for the organization or workspace.
 
 ### Form Widget
 
