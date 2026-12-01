@@ -198,21 +198,21 @@ context('base fetch auth recovery', function() {
       });
       const fetchMock = cy.stub(win, 'fetch')
         .onFirstCall().callsFake((_url, options) => {
-          firstStarted();
+        firstStarted();
 
-          return new Cypress.Promise((resolve, reject) => {
-            const error = new Error('Request aborted');
-            error.name = 'AbortError';
-            options.signal.addEventListener('abort', () => reject(error), { once: true });
-          });
-        })
+        return new Cypress.Promise((resolve, reject) => {
+          const error = new Error('Request aborted');
+          error.name = 'AbortError';
+          options.signal.addEventListener('abort', () => reject(error), { once: true });
+        });
+      })
         .onSecondCall().callsFake(() => {
-          secondStarted();
+        secondStarted();
 
-          return new Cypress.Promise(resolve => {
-            resolveSecond = resolve;
-          });
-        })
+        return new Cypress.Promise(resolve => {
+          resolveSecond = resolve;
+        });
+      })
         .onThirdCall().resolves(response(200));
 
       scope.reply(Radio, 'auth', 'getToken', cy.stub().resolves('Bearer token'));

@@ -19,9 +19,11 @@ export default App.extend({
     }
   },
 
-  _setLatestList(event,
+  _setLatestList(
+    event,
     /* istanbul ignore next */
-    eventArgs = []) {
+    eventArgs = [],
+  ) {
     this._latestList = event;
     this._latestListArgs = eventArgs;
   },

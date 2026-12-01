@@ -269,7 +269,9 @@ context('patient interactions', function() {
     const otherPatient = getPatient();
     const foreign = getInteraction();
     const rows = map(range(50), index => getInteraction({ attributes: {
-      channel: 'voice', direction: 'outbound', occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
+      channel: 'voice',
+      direction: 'outbound',
+      occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
       metadata: { note: `Guard row ${ index }`, clinician_name: `Guard sender ${ index }` },
     } }));
     const initial = createResponseGate(responses);
@@ -326,7 +328,8 @@ context('patient interactions', function() {
 
     cy
       .sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: foreign.id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: foreign.id },
         payload: { patient: { type: 'patients', id: otherPatient.id }, attributes: { occurred_at: '2026-12-01T12:00:00Z' } },
       });
 
@@ -379,7 +382,8 @@ context('patient interactions', function() {
 
     cy
       .sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: rows[0].id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: rows[0].id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: '2026-09-01T12:01:00.000Z' } },
       });
 
@@ -737,7 +741,8 @@ context('patient interactions', function() {
     for (const destination of ['refresh', 'interaction', 'filtered-date']) {
       const patient = getPatient();
       const rows = map(range(50), index => getInteraction({ attributes: {
-        channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
+        channel: 'voice',
+        occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
         metadata: { note: `Burst row ${ index }`, clinician_name: `Burst clinician ${ index }` },
       } }));
       const target = rows[37];
@@ -748,7 +753,9 @@ context('patient interactions', function() {
       const followup = createResponseGate(responses);
       const action = getAction({ attributes: { name: 'Live burst action' }, relationships: { patient: getRelationship(patient) } });
       const send = (category, row, attributes = {}) => cy.sendWs({
-        category, resource: { type: 'interactions', id: row.id }, payload: { patient: { type: 'patients', id: patient.id }, attributes },
+        category,
+        resource: { type: 'interactions', id: row.id },
+        payload: { patient: { type: 'patients', id: patient.id }, attributes },
       });
       const firstTimestamp = '2026-12-01T12:00:00Z';
       const latestTimestamp = '2026-12-02T12:00:00Z';
@@ -958,7 +965,8 @@ context('patient interactions', function() {
   specify('settles sustained updates, repairs paging, and yields to newer navigation and filters', function() {
     const patient = getPatient();
     const rows = map(range(100), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
+      channel: 'voice',
+      occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
       metadata: { note: `Settling row ${ index }`, clinician_name: `Settling clinician ${ index }` },
     } }));
     const target = rows[50];
@@ -983,7 +991,8 @@ context('patient interactions', function() {
 
       cy
         .sendWs({
-          category: 'InteractionCompleted', resource: { type: 'interactions', id: target.id },
+          category: 'InteractionCompleted',
+          resource: { type: 'interactions', id: target.id },
           payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
         });
       if (minute > 1) {
@@ -1202,7 +1211,8 @@ context('patient interactions', function() {
 
     cy
       .sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: rows[99].id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: rows[99].id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: '2026-12-09T12:01:00.000Z' } },
       });
 
@@ -1242,7 +1252,9 @@ context('patient interactions', function() {
     for (const scenario of ['retry', 'empty']) {
       const patient = getPatient();
       const rows = map(range(50), index => getInteraction({ attributes: {
-        channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(), metadata: { note: `Repair row ${ index }` },
+        channel: 'voice',
+        occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
+        metadata: { note: `Repair row ${ index }` },
       } }));
       const moved = rows[13];
       const timestamp = '2026-11-02T12:00:00.000Z';
@@ -1284,7 +1296,8 @@ context('patient interactions', function() {
 
       cy
         .sendWs({
-          category: 'InteractionCompleted', resource: { type: 'interactions', id: moved.id },
+          category: 'InteractionCompleted',
+          resource: { type: 'interactions', id: moved.id },
           payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
         });
 
@@ -1355,7 +1368,9 @@ context('patient interactions', function() {
   specify('retains newer later-page values and hydrates previously unloaded links', function() {
     const patient = getPatient();
     const rows = map(range(50), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(), metadata: { note: `Later page row ${ index }` },
+      channel: 'voice',
+      occurred_at: new Date(Date.UTC(2026, 8, index + 1, 12)).toISOString(),
+      metadata: { note: `Later page row ${ index }` },
     } }));
     const initial = createResponseGate(responses);
     const action = getAction({ attributes: { name: 'Previously unloaded work' }, relationships: { patient: getRelationship(patient) } });
@@ -1393,11 +1408,13 @@ context('patient interactions', function() {
       .should('have.been.called');
 
     cy.sendWs({
-      category: 'MetadataUpdated', resource: { type: 'interactions', id: rows[0].id },
+      category: 'MetadataUpdated',
+      resource: { type: 'interactions', id: rows[0].id },
       payload: { patient: { type: 'patients', id: patient.id }, attributes: { metadata: { note: 'Earlier event note' }, action_id: action.id } },
     });
     cy.sendWs({
-      category: 'ResourceCreated', resource: { type: 'interactions', id: rows[47].id },
+      category: 'ResourceCreated',
+      resource: { type: 'interactions', id: rows[47].id },
       payload: { patient: { type: 'patients', id: patient.id }, attributes: { channel: 'voice', direction: 'inbound', metadata: { note: 'Creation-time note' } } },
     });
     cy.wait('@routeAction');
@@ -1427,7 +1444,9 @@ context('patient interactions', function() {
   specify('runs the queued reconciliation after a superseded snapshot fails', function() {
     const patient = getPatient();
     const rows = map(range(3), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: `2026-10-0${ index + 1 }T12:00:00Z`, metadata: { note: `Retry row ${ index }` },
+      channel: 'voice',
+      occurred_at: `2026-10-0${ index + 1 }T12:00:00Z`,
+      metadata: { note: `Retry row ${ index }` },
     } }));
     const initial = createResponseGate(responses);
     const timestamp = '2026-10-05T12:00:00Z';
@@ -1463,7 +1482,8 @@ context('patient interactions', function() {
       rows[1].attributes.occurred_at = timestamp;
     });
     cy.sendWs({
-      category: 'InteractionCompleted', resource: { type: 'interactions', id: rows[1].id },
+      category: 'InteractionCompleted',
+      resource: { type: 'interactions', id: rows[1].id },
       payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
     });
     cy.then(() => initial.release());
@@ -1481,7 +1501,9 @@ context('patient interactions', function() {
     const timestamp = '2026-10-31T12:00:00Z';
     for (const [category, index] of [['ResourceDeleted', 25], ['ResourceDeleted', 13], ['InteractionCompleted', 0]]) {
       const rows = map(range(50), row => getInteraction({ attributes: {
-        channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, row + 1)).toISOString(), metadata: { note: `Pending row ${ row }` },
+        channel: 'voice',
+        occurred_at: new Date(Date.UTC(2026, 8, row + 1)).toISOString(),
+        metadata: { note: `Pending row ${ row }` },
       } }));
       const changed = rows[index];
       const older = createResponseGate(responses);
@@ -1528,7 +1550,8 @@ context('patient interactions', function() {
         else changed.attributes.occurred_at = timestamp;
       });
       cy.sendWs({
-        category, resource: { type: 'interactions', id: changed.id },
+        category,
+        resource: { type: 'interactions', id: changed.id },
         payload: {
           patient: { type: 'patients', id: patient.id },
           attributes: category === 'InteractionCompleted' ? { occurred_at: timestamp } : {},
@@ -1564,7 +1587,9 @@ context('patient interactions', function() {
     const timestamp = '2026-08-01T12:00:00Z';
     for (const category of ['InteractionCompleted', 'ResourceDeleted']) {
       const rows = map(range(50), index => getInteraction({ attributes: {
-        channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, index + 1)).toISOString(), metadata: { note: `Initial row ${ index }` },
+        channel: 'voice',
+        occurred_at: new Date(Date.UTC(2026, 8, index + 1)).toISOString(),
+        metadata: { note: `Initial row ${ index }` },
       } }));
       const target = rows[25];
       const initial = createResponseGate(responses);
@@ -1601,7 +1626,8 @@ context('patient interactions', function() {
         else target.attributes.occurred_at = timestamp;
       });
       cy.sendWs({
-        category, resource: { type: 'interactions', id: target.id },
+        category,
+        resource: { type: 'interactions', id: target.id },
         payload: {
           patient: { type: 'patients', id: patient.id },
           attributes: category === 'InteractionCompleted' ? { occurred_at: timestamp } : {},
@@ -1632,7 +1658,9 @@ context('patient interactions', function() {
   specify('keeps the viewed date when a queued filter anchor moves before refresh', function() {
     const patient = getPatient();
     const rows = map(range(120), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: new Date(Date.UTC(2026, 0, Math.floor(index / 2) + 1, 12)).toISOString(), metadata: { note: `Queued row ${ index }` },
+      channel: 'voice',
+      occurred_at: new Date(Date.UTC(2026, 0, Math.floor(index / 2) + 1, 12)).toISOString(),
+      metadata: { note: `Queued row ${ index }` },
     } }));
     const refresh = createResponseGate(responses);
     const otherTimestamp = new Date(Date.parse(rows[90].attributes.occurred_at) + 60000).toISOString();
@@ -1689,7 +1717,8 @@ context('patient interactions', function() {
 
     cy
       .sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: rows[90].id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: rows[90].id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: otherTimestamp } },
       });
 
@@ -1715,7 +1744,8 @@ context('patient interactions', function() {
 
     cy
       .then(() => cy.sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: anchor.id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: anchor.id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: '2025-01-01T12:00:00Z' } },
       }));
 
@@ -1744,7 +1774,9 @@ context('patient interactions', function() {
   specify('keeps the viewed date when a filter anchor moves during replacement', function() {
     const patient = getPatient();
     const rows = map(range(120), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: new Date(Date.UTC(2026, 0, Math.floor(index / 2) + 1, 12)).toISOString(), metadata: { note: `Filter row ${ index }` },
+      channel: 'voice',
+      occurred_at: new Date(Date.UTC(2026, 0, Math.floor(index / 2) + 1, 12)).toISOString(),
+      metadata: { note: `Filter row ${ index }` },
     } }));
     const refresh = createResponseGate(responses);
     const timestamp = '2025-01-01T12:00:00Z';
@@ -1797,7 +1829,8 @@ context('patient interactions', function() {
     cy.then(() => {
       anchor.attributes.occurred_at = timestamp;
       return cy.sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: anchor.id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: anchor.id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
       });
     });
@@ -1820,7 +1853,9 @@ context('patient interactions', function() {
     const patient = getPatient();
     for (const [index, timestamp] of [[13, '2026-08-01T00:00:00Z'], [37, '2026-12-01T00:00:00Z']]) {
       const rows = map(range(50), row => getInteraction({ attributes: {
-        channel: 'voice', occurred_at: new Date(Date.UTC(2026, 8, row + 1)).toISOString(), metadata: { note: `Boundary row ${ row }` },
+        channel: 'voice',
+        occurred_at: new Date(Date.UTC(2026, 8, row + 1)).toISOString(),
+        metadata: { note: `Boundary row ${ row }` },
       } }));
       const moved = rows[index];
 
@@ -1848,7 +1883,8 @@ context('patient interactions', function() {
         moved.attributes.occurred_at = timestamp;
       });
       cy.sendWs({
-        category: 'InteractionCompleted', resource: { type: 'interactions', id: moved.id },
+        category: 'InteractionCompleted',
+        resource: { type: 'interactions', id: moved.id },
         payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
       });
 
@@ -1877,14 +1913,17 @@ context('patient interactions', function() {
   specify('hydrates new work links outside the newest-three widget', function() {
     const patient = getPatient();
     const rows = map(range(4), index => getInteraction({ attributes: {
-      channel: 'voice', occurred_at: `2026-10-08T0${ index }:00:00Z`, metadata: { note: `Linked row ${ index }` },
+      channel: 'voice',
+      occurred_at: `2026-10-08T0${ index }:00:00Z`,
+      metadata: { note: `Linked row ${ index }` },
     } }));
     const actionFlow = getFlow({ attributes: { name: 'Hydrated action flow' }, relationships: { patient: getRelationship(patient) } });
     const action = getAction({ attributes: { name: 'Hydrated action' }, relationships: { patient: getRelationship(patient), flow: getRelationship(actionFlow) } });
     const flow = getFlow({ attributes: { name: 'Hydrated standalone flow' }, relationships: { patient: getRelationship(patient), state: getRelationship(stateTodo), owner: getRelationship(teamCoordinator) } });
     const missingAction = getAction({ attributes: { name: 'Unavailable linked action' }, relationships: { patient: getRelationship(patient), flow: getRelationship(flow), state: getRelationship(stateTodo), owner: getRelationship(teamCoordinator) } });
     const send = attributes => cy.sendWs({
-      category: 'MetadataUpdated', resource: { type: 'interactions', id: rows[0].id },
+      category: 'MetadataUpdated',
+      resource: { type: 'interactions', id: rows[0].id },
       payload: { patient: { type: 'patients', id: patient.id }, attributes },
     });
 

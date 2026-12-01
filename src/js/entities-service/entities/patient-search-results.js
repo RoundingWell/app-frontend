@@ -18,7 +18,8 @@ const Collection = BaseCollection.extend({
   controller: new AbortController(),
   search(
     /* istanbul ignore next */
-    search = '') {
+    search = '',
+  ) {
     search = search.trim();
 
     if (search.length < 3) {

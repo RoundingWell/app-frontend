@@ -58,8 +58,8 @@ context('Backbone fetch cancellation', function() {
       cy.stub(win, 'fetch')
         .onFirstCall().resolves(oldResponse)
         .onSecondCall().resolves(new Response(JSON.stringify(resource('Current value')), {
-          headers: { 'Content-Type': 'application/vnd.api+json' },
-        }));
+        headers: { 'Content-Type': 'application/vnd.api+json' },
+      }));
       scope.reply(Radio, 'auth', 'getToken', () => undefined);
 
       const oldRequest = oldWindow.fetch({ url: '/api/cancelled-body-test', signal: controller.signal });
@@ -95,7 +95,10 @@ context('Backbone fetch cancellation', function() {
       const model = new Model({ id: 'row', name: 'Initial value' });
       const controller = new AbortController();
       const notification = {
-        category: 'MetadataUpdated', resource: model.getResource(), author: { type: 'clinicians', id: 'sender' }, payload: { attributes: { name: 'Websocket value' } },
+        category: 'MetadataUpdated',
+        resource: model.getResource(),
+        author: { type: 'clinicians', id: 'sender' },
+        payload: { attributes: { name: 'Websocket value' } },
       };
       const trigger = cy.spy();
       scope.reply(Radio, 'ws', 'trigger', trigger);
@@ -111,7 +114,9 @@ context('Backbone fetch cancellation', function() {
             if (released) return;
             released = true;
             body.enqueue(new TextEncoder().encode(JSON.stringify({ data: {
-              type: TYPE, id: model.id, attributes: { name: 'Stale value' },
+              type: TYPE,
+              id: model.id,
+              attributes: { name: 'Stale value' },
             } })));
             body.close();
           };

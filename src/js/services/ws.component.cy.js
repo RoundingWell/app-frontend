@@ -222,8 +222,7 @@ context('WS Service', function() {
           category: 'Test',
           resource: { id: 'id', type: 'flows' },
           subscription_version: service.subscriptionVersion,
-        }),
-      )
+        }))
       .then(() => {
         expect(handler).to.be.calledOnce;
         const callArgs = handler.getCall(0).args;
