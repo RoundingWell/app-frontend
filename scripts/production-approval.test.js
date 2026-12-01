@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { withReleaseGitHub } from './lib/github-app/release-read.js';
 import { getReleaseRef, releaseMetadata, validateProductionApproval } from './production-approval.js';
@@ -23,6 +28,7 @@ const context = { metadata, ref, items: [hold], approvers: { [circleUser]: 202 }
 test('a known non-author approves only the exact release for the workflow', () => {
   assert.deepEqual(validateProductionApproval(context), { workflow, target: 'prod:*', tag, sha256 });
   assert.throws(() => validateProductionApproval({ ...context, ref: { ...ref, tagSha: 'd'.repeat(40) } }), /provenance/);
+  assert.throws(() => validateProductionApproval({ ...context, ref: { ...ref, commitSha: 'e'.repeat(40) } }), /provenance/);
 });
 
 test('rejects original tag pusher, missing mapping, and invalid hold records', () => {
@@ -58,6 +64,29 @@ test('only a real GitHub tag push records the validated GitHub sender', async ()
   assert.equal(await releaseMetadata({ ...env, RELEASE_EVENT: 'api' }, tag, sha256, github), undefined);
   await assert.rejects(releaseMetadata({ ...env, RELEASE_SENDER_TYPE: 'Bot' }, tag, sha256, github), /push metadata/);
   await assert.rejects(releaseMetadata({ ...env, CIRCLE_SHA1: tagSha }, tag, sha256, github), /disagree/);
+  await assert.rejects(releaseMetadata({ ...env, RELEASE_EVENT_SHA: 'e'.repeat(40) }, tag, sha256, github), /disagree/);
+  await assert.rejects(releaseMetadata({ ...env, RELEASE_REPOSITORY: 'example/other' }, tag, sha256, github), /push metadata/);
+  const readDifferentUser = url => url.endsWith('/users/release-pusher')
+    ? { type: 'User', id: 101, login: 'different-user' } : github(url);
+  await assert.rejects(releaseMetadata(env, tag, sha256, readDifferentUser), /not a verified GitHub user/);
+});
+
+test('requires approval proof for this exact workflow', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'production-approval-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const proof = join(directory, 'proof.json');
+  writeFileSync(proof, JSON.stringify(validateProductionApproval(context)));
+  const script = fileURLToPath(new URL('./production-approval.js', import.meta.url));
+  const check = workflowId => spawnSync(process.execPath, [script, 'require', proof, context.target, tag, workflowId], { encoding: 'utf8' });
+
+  const matching = check(workflow);
+  assert.equal(matching.status, 0);
+  assert.equal(matching.stdout, sha256);
+
+  const different = check('ef0477a3-50cc-4e39-be72-8787ee6103ef');
+  assert.equal(different.status, 1);
+  assert.equal(different.stdout, '');
+  assert.match(different.stderr, /does not match this deployment/);
 });
 
 const githubEnv = { GH_APP_ID: '1', GH_APP_INSTALLATION_ID: '2', GH_APP_PRIVATE_KEY: 'fixture' };

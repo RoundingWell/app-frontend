@@ -261,10 +261,19 @@ Also confirm production-release archive metadata can only be written by
 trusted tag-publish jobs. This is a guard on the normal CircleCI deploy
 workflow, not a new AWS boundary or a restriction on unrelated deploy tools.
 
-Previously published artifacts do not have tag-pusher provenance and cannot
-pass the new gate. Prepare a fresh release and an authorized rollback artifact
-with provenance before enabling production use. Do not backfill a guessed
-author. Pilot with a dry-run workflow that does not receive production
+The tag push author is identified by the GitHub login reported by CircleCI.
+The publisher resolves that login to a numeric GitHub ID when the artifact is
+built. This assumes a release pusher does not rename or transfer their handle
+between pushing the tag and building the artifact.
+
+Artifacts published before this gate lack tag-pusher provenance and cannot
+pass it. A fresh annotated tag on a known-good commit that already has the new
+publisher can produce an eligible rollback artifact. Retagging a commit from
+before the publisher change still runs the old workflow and does not add
+provenance. If needed, restore the previous app code on a new commit that keeps
+the new release workflow, or start from the known-good code and cherry-pick
+the new publisher and any targeted fix before creating the tag. Do not
+backfill a guessed author. Pilot with a dry-run workflow that does not receive production
 credentials: self-approval, unknown approver, missing provenance, and a changed
 archive must stop; a mapped non-author must pass. Then verify explicit demo
 and sandbox-all still use the exempt path.
