@@ -11,6 +11,8 @@ import { getClinician, getCurrentClinician } from 'support/api/clinicians';
 import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
 import { getPatientField } from 'support/api/patient-fields';
+import { getProgramAction } from 'support/api/program-actions';
+import { roleAdmin } from 'support/api/roles';
 import { getPatient } from 'support/api/patients';
 import { stateInProgress, stateTodo } from 'support/api/states';
 
@@ -103,6 +105,17 @@ context('patient action messages', function() {
   const doNotContact = { status: 'dnc', phone: '+16155550190', source: 'form' };
 
   const clinician = getClinician({ attributes: { name: 'Jessica Davenport' } });
+  const messageProgramAction = getProgramAction({ attributes: { name: 'Message Patient', tags: ['message'] } });
+
+  function routeMessagePatientWidget(definition = { program_action_id: messageProgramAction.id }) {
+    cy
+      .routeWidgets(fx => {
+        fx.data.push({ id: 'message-patient', type: 'widgets', attributes: { category: 'messagePatient', slug: 'message-patient', definition } });
+
+        return fx;
+      })
+      .intercept('GET', `/api/program-actions/${ messageProgramAction.id }`, { body: { data: messageProgramAction, included: [] } });
+  }
 
   function routeMessageAction(texts, action = testAction, messaging = testMessaging, interactions = []) {
     cy
@@ -114,11 +127,6 @@ context('patient action messages', function() {
       }, 'messaging')
       .routePanels(fx => {
         fx.data.push({ id: 'message-patient', type: 'panels', attributes: { slug: 'message-patient', name: 'Message Patient', widgets: ['message-patient'] } });
-
-        return fx;
-      })
-      .routeWidgets(fx => {
-        fx.data.push({ id: 'message-patient', type: 'widgets', attributes: { category: 'messagePatient', slug: 'message-patient', definition: {} } });
 
         return fx;
       })
@@ -169,6 +177,8 @@ context('patient action messages', function() {
         return fx;
       })
       .routeFlowActivity();
+
+    routeMessagePatientWidget();
   }
 
   // Builds the frame when it's sent, from the text as the server has it then.
@@ -230,90 +240,12 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(testAction), flow: getRelationship() },
     });
 
-    const today = dayjs().format('YYYY-MM-DD');
-    const later = dayjs().add(3, 'day').format('YYYY-MM-DD');
-    const urgentAction = getAction({
-      attributes: { name: 'Message Mar 3 - Urgent', tags: ['message'], due_date: today, due_time: '14:15:00' },
-      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
-    });
-    const earlyAction = getAction({
-      attributes: { name: 'Message Feb 28', tags: ['message'], due_date: today, due_time: '09:30:00' },
-      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
-    });
-    const laterAction = getAction({
-      attributes: { name: 'Message Mar 1', tags: ['message'], due_date: later, due_time: '09:00:00' },
-      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
-    });
-    const undatedAction = getAction({
-      attributes: { name: 'Message Feb 20', tags: ['message'], due_date: null, due_time: null },
-      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
-    });
-    const callAction = getAction({
-      attributes: { name: 'Call Patient', tags: [] },
-      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
-    });
-    let releaseField;
-    const field = new Cypress.Promise(resolve => {
-      releaseField = resolve;
-    });
-
     routeOrganizationMessaging(true);
     routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, ...undelivered, inFlow, actionless, scheduled, otherScheduled, draft], testAction, testMessaging, [email, call]);
 
     cy
-      .intercept('GET', '/api/patients/*/fields/messaging', req => {
-        return field.then(() => {
-          req.reply({ body: { data: getPatientField({ attributes: { name: 'messaging', value: testMessaging } }), included: [] } });
-        });
-      })
-      .routePatientActions(fx => {
-        fx.data = [undatedAction, laterAction, callAction, urgentAction, earlyAction];
-        fx.included = [testPatient];
-
-        return fx;
-      })
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
       .wait('@routeAction');
-
-    cy
-      .get('.message-patient__loading')
-      .should('have.attr', 'role', 'status')
-      .and('contain', 'Loading messaging details…')
-      .then(() => releaseField());
-
-    cy
-      .wait('@routePatientActions')
-      .then(({ request }) => {
-        expect(new URL(request.url).searchParams.get('filter[states]')).to.equal(`${ stateTodo.id },${ stateInProgress.id }`);
-      });
-
-    cy
-      .get('.message-patient__opt-in')
-      .should('contain', '(615) 555-0190')
-      .and('contain', 'Opted In');
-
-    cy
-      .get('.message-patient__actions')
-      .find('.widgets__heading')
-      .should('have.text', 'Open Message Actions');
-
-    cy
-      .get('.message-patient__action')
-      .should('have.length', 4)
-      .then($actions => {
-        expect(_.map($actions, action => action.querySelector('.message-patient__action-name').textContent)).to.deep.equal([
-          'Message Feb 28',
-          'Message Mar 3 - Urgent',
-          'Message Mar 1',
-          'Message Feb 20',
-        ]);
-        expect(_.map($actions, action => action.querySelector('.message-patient__action-details').textContent)).to.deep.equal([
-          'In Progress · 9:30 AM',
-          'To Do · 2:15 PM',
-          `In Progress · ${ dayjs(later).format('MMM D') }`,
-          'To Do',
-        ]);
-      });
 
     cy
       .wait('@routePatientMessages')
@@ -548,14 +480,6 @@ context('patient action messages', function() {
     cy
       .location('pathname')
       .should('equal', `/one/patient/${ testPatient.id }/interactions`);
-
-    cy
-      .contains('.message-patient__action-link', 'Message Mar 3 - Urgent')
-      .click();
-
-    cy
-      .location('pathname')
-      .should('equal', `/one/patient/${ testPatient.id }/action/${ urgentAction.id }`);
   });
 
   specify('send a message', function() {
@@ -1106,10 +1030,6 @@ context('patient action messages', function() {
       .should('have.length', 25)
       .first()
       .should('contain', 'Text 6');
-
-    cy
-      .get('.message-patient__error')
-      .should('have.text', 'Messaging details could not be loaded.');
 
     cy
       .get('.messaging-history')
@@ -1833,17 +1753,6 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .should('not.contain', 'To Omar Porter');
 
-    cy
-      .get('.message-patient__opt-in')
-      .should('contain', '(615) 555-0190')
-      .find('.message-patient__opted-out')
-      .should('have.text', 'Opted Out');
-
-    cy
-      .get('.message-patient')
-      .find('.message-patient__actions')
-      .should('not.exist');
-
     routeMessageAction([], testAction, doNotContact, [call]);
 
     cy
@@ -1856,10 +1765,6 @@ context('patient action messages', function() {
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Do Not Contact');
 
-    cy
-      .get('.message-patient__opt-in')
-      .should('have.text', 'Do Not Contact');
-
     routeMessageAction([], testAction, null, [call]);
 
     cy
@@ -1871,10 +1776,6 @@ context('patient action messages', function() {
       .find('.js-input')
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Omar hasn\'t opted in to texts.');
-
-    cy
-      .get('.message-patient__opt-in')
-      .should('have.text', 'No mobile number');
 
     cy
       .get('.messaging-history__header')
@@ -1916,7 +1817,6 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(regularAction), flow: getRelationship() },
     });
 
-    routeOrganizationMessaging(false);
     routeMessageAction([text]);
 
     cy
@@ -1926,11 +1826,6 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should('contain', 'Texts stay in history');
-
-    cy
-      .get('.patient-sidebar__card')
-      .should('have.length', 1)
-      .and('contain', 'Demographics');
 
     cy
       .get('.patient-action__activity')
@@ -1962,11 +1857,6 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should('contain', 'Texts stay in history');
-
-    cy
-      .get('.patient-sidebar__card')
-      .should('have.length', 1)
-      .and('contain', 'Demographics');
 
     cy
       .get('.messaging-composer')
@@ -2009,5 +1899,347 @@ context('patient action messages', function() {
       .get('.patient-action__title')
       .find('.js-messages')
       .should('not.exist');
+  });
+
+  specify('message patient widget', function() {
+    const today = dayjs().format('YYYY-MM-DD');
+    const later = dayjs().add(3, 'day').format('YYYY-MM-DD');
+    const urgentAction = getAction({
+      attributes: { name: 'Message Mar 3 - Urgent', tags: ['message'], due_date: today, due_time: '14:15:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    const earlyAction = getAction({
+      attributes: { name: 'Message Feb 28', tags: ['message'], due_date: today, due_time: '09:30:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
+    });
+    const laterAction = getAction({
+      attributes: { name: 'Message Mar 1', tags: ['message'], due_date: later, due_time: '09:00:00' },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateInProgress), flow: getRelationship() },
+    });
+    const undatedAction = getAction({
+      attributes: { name: 'Message Feb 20', tags: ['message'], due_date: null, due_time: null },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    const callAction = getAction({
+      attributes: { name: 'Call Patient', tags: [] },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    const createdAction = getAction({
+      attributes: { name: 'Message Patient', tags: ['message'] },
+      relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
+    });
+    let releaseField;
+    const field = new Cypress.Promise(resolve => {
+      releaseField = resolve;
+    });
+    let releaseCreate;
+    const create = new Cypress.Promise(resolve => {
+      releaseCreate = resolve;
+    });
+    let createFails = true;
+
+    routeOrganizationMessaging(true);
+    routeMessageAction([]);
+
+    cy
+      .intercept('GET', '/api/patients/*/fields/messaging', req => {
+        return field.then(() => {
+          req.reply({ body: { data: getPatientField({ attributes: { name: 'messaging', value: testMessaging } }), included: [] } });
+        });
+      })
+      .routePatientActions(fx => {
+        fx.data = [undatedAction, laterAction, callAction, urgentAction, earlyAction];
+        fx.included = [testPatient];
+
+        return fx;
+      })
+      .intercept('POST', '/api/actions', req => {
+        if (createFails) {
+          return create.then(() => {
+            req.reply({ statusCode: 400, body: { errors: [{ detail: 'Invalid' }] } });
+          });
+        }
+
+        req.reply({ statusCode: 201, body: { data: createdAction } });
+      })
+      .as('routeCreateAction')
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__loading')
+      .should('have.attr', 'role', 'status')
+      .and('contain', 'Loading messaging details…')
+      .then(() => releaseField());
+
+    cy
+      .wait('@routePatientActions')
+      .then(({ request }) => {
+        expect(new URL(request.url).searchParams.get('filter[states]')).to.equal(`${ stateTodo.id },${ stateInProgress.id }`);
+      });
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .and('contain', 'Opted In');
+
+    cy
+      .get('.message-patient__actions')
+      .find('.widgets__heading')
+      .should('have.text', 'Open Message Actions');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 4)
+      .then($actions => {
+        expect(_.map($actions, action => action.querySelector('.message-patient__action-name').textContent)).to.deep.equal([
+          'Message Feb 28',
+          'Message Mar 3 - Urgent',
+          'Message Mar 1',
+          'Message Feb 20',
+        ]);
+        expect(_.map($actions, action => action.querySelector('.message-patient__action-details').textContent)).to.deep.equal([
+          'In Progress · 9:30 AM',
+          'To Do · 2:15 PM',
+          `In Progress · ${ dayjs(later).format('MMM D') }`,
+          'To Do',
+        ]);
+      });
+
+    cy
+      .contains('.message-patient__action-link', 'Message Mar 3 - Urgent')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ testPatient.id }/action/${ urgentAction.id }`);
+
+    cy
+      .go('back')
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled')
+      .and('contain', 'Message Patient')
+      .click();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient', { timeout: 1000 })
+      .should('be.disabled')
+      .then(() => releaseCreate());
+
+    cy
+      .wait('@routeCreateAction')
+      .then(({ request }) => {
+        expect(request.body.data.relationships['program-action'].data.id).to.equal(messageProgramAction.id);
+        expect(request.body.data.relationships.patient.data.id).to.equal(testPatient.id);
+      });
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled')
+      .then(() => {
+        createFails = false;
+      });
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ testPatient.id }/action/${ createdAction.id }`);
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
+    let releaseLeftCreate;
+    const leftCreate = new Cypress.Promise(resolve => {
+      releaseLeftCreate = resolve;
+    });
+
+    cy
+      .intercept('POST', '/api/actions', req => {
+        return leftCreate.then(() => {
+          req.reply({ statusCode: 400, body: { errors: [{ detail: 'Invalid' }] } });
+        });
+      })
+      .as('routeLeftCreateAction')
+      .routeActions()
+      .routeFlows();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .click();
+
+    cy
+      .get('[data-worklists-region] .app-nav__link')
+      .first()
+      .click();
+
+    cy
+      .get('.message-patient')
+      .should('not.exist')
+      .then(() => releaseLeftCreate());
+
+    cy
+      .wait('@routeLeftCreateAction');
+
+    cy
+      .location('pathname')
+      .should('equal', '/one/worklist/owned-by');
+  });
+
+  specify('message patient widget opt-in states', function() {
+    routeOrganizationMessaging(true);
+    routeMessageAction([], testAction, optedOut);
+
+    cy
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .find('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    cy
+      .get('.message-patient')
+      .find('.message-patient__actions')
+      .should('not.exist');
+
+    routeMessageAction([], testAction, doNotContact);
+
+    cy
+      .reload()
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('have.text', 'Do Not Contact');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    routeMessageAction([], testAction, null);
+
+    cy
+      .reload()
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('have.text', 'No mobile number');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+  });
+
+  specify('message patient widget hidden and failed load', function() {
+    routeOrganizationMessaging(false);
+    routeMessageAction([]);
+
+    cy
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.patient-sidebar__card')
+      .should('have.length', 1)
+      .and('contain', 'Demographics');
+
+    routeOrganizationMessaging(true);
+
+    cy
+      .routeWorkspaces(fx => {
+        fx.data[0].attributes.settings = { messaging_enabled: false };
+
+        return fx;
+      })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.patient-sidebar__card')
+      .should('have.length', 1)
+      .and('contain', 'Demographics');
+
+    cy
+      .routeWorkspaces()
+      .routeCurrentClinician(fx => {
+        fx.data = getCurrentClinician({ relationships: { role: getRelationship(roleAdmin) } });
+
+        return fx;
+      })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Opted In');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.exist');
+
+    routeMessagePatientWidget({});
+
+    cy
+      .routeCurrentClinician()
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Opted In');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.exist');
+
+    routeMessagePatientWidget();
+
+    cy
+      .intercept('GET', `/api/program-actions/${ messageProgramAction.id }`, { statusCode: 404, body: { errors: [{ title: 'Not Found' }] } })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Opted In');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.exist');
+
+    cy
+      .intercept('GET', '/api/patients/*/fields/messaging', { forceNetworkError: true })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.message-patient__error')
+      .should('have.text', 'Messaging details could not be loaded.');
   });
 });

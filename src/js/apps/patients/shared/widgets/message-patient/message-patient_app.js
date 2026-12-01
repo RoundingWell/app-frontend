@@ -7,11 +7,15 @@ import App from 'js/base/app';
 import { MessagePatientView, MessagePatientLoadingView, MessagePatientErrorView } from './message-patient_views';
 
 export default App.extend({
+  viewEvents: {
+    'click:messagePatient': 'onClickMessagePatient',
+  },
   onBeforeStart() {
     this.showView(new MessagePatientLoadingView());
   },
-  prepareStart({ patient }, { signal }) {
+  prepareStart({ patient, programActionId }, { signal }) {
     const states = Radio.request('workspace', 'current').getStates().groupByDone().notDone.getFilterIds();
+    const canAddWork = Radio.request('bootstrap', 'currentUser').can('work:own');
 
     return Promise.all([
       Radio.request('entities', 'fetch:patientFields:model', {
@@ -22,14 +26,39 @@ export default App.extend({
         patientId: patient.id,
         filter: { states },
       }, { signal }),
+      programActionId && canAddWork && Radio.request('entities', 'fetch:programActions:model', programActionId, { signal })
+        .catch(error => {
+          signal.throwIfAborted();
+          addError(error);
+        }),
     ]);
   },
-  onStart(app, { patient }, [messaging, actions]) {
+  onStart(app, { patient }, [messaging, actions, programAction]) {
+    this.patient = patient;
+    this.programAction = programAction;
+
     this.showView(new MessagePatientView({
       messaging: messaging.get('value'),
       collection: Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages())),
       patientId: patient.id,
+      canMessagePatient: !!programAction,
     }));
+  },
+  async onClickMessagePatient() {
+    const action = this.programAction.createAction({ patient: this.patient });
+
+    this.getView().setMessagePatientDisabled(true);
+
+    const isSaved = await action.saveAll().then(() => true, error => {
+      addError(error);
+      return false;
+    });
+
+    if (!this.isRunning()) return;
+
+    this.getView().setMessagePatientDisabled(false);
+
+    if (isSaved) Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
   },
   handleStartFailure(error) {
     this.showView(new MessagePatientErrorView());
