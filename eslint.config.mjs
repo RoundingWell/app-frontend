@@ -61,6 +61,20 @@ export default [
       'radix': ['error', 'always'],
     },
   },
+  {
+    name: 'No runtime code generation (CSP without unsafe-eval)',
+    files: ['src/**/*.js'],
+    ignores: TEST_FILES,
+    rules: {
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-properties': ['error', {
+        object: 'Handlebars',
+        property: 'compile',
+        message: 'Handlebars.compile uses eval. Precompile with hbs or .hbs files. For patient widget templates supplied by configuration, use compileWidgetTemplate.',
+      }],
+    },
+  },
   stylistic.configs.recommended,
   {
     name: 'Stylistic overrides',

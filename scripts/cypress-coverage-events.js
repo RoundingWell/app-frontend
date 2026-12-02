@@ -1,3 +1,5 @@
+const widgetTemplatePath = '/src/js/apps/patients/shared/widgets/widget-template.js';
+
 // Keep coverage collection in the plugin; defer only its report task in headless runs.
 export function deferCoverageReport(on, config) {
   // isInteractive can still be true during headless setup; isTextTerminal identifies run mode.
@@ -11,7 +13,8 @@ export function deferCoverageReport(on, config) {
         combineCoverage(sentCoverage) {
           const coverage = JSON.parse(sentCoverage);
           for (const path of Object.keys(coverage)) {
-            if (/(?:^|\/)src\/js\/(?:apps|entities-service)\//.test(path.replaceAll('\\', '/'))) {
+            const sourcePath = `/${ path.replaceAll('\\', '/') }`;
+            if (/\/src\/js\/(?:apps|entities-service)\//.test(sourcePath) && !sourcePath.endsWith(widgetTemplatePath)) {
               delete coverage[path];
             }
           }
