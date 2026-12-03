@@ -56,6 +56,9 @@ const InteractionMessageView = View.extend({
   setGrouping(continuation, continues) {
     this.getChildView('card').setGrouping(continuation, continues);
   },
+  setCardSelected(selected) {
+    this.getChildView('card').setSelected(selected);
+  },
   isSelectedInteraction() {
     return this.model.id === this.getState().get('interactionId');
   },
@@ -63,7 +66,6 @@ const InteractionMessageView = View.extend({
     const selected = this.isSelectedInteraction();
 
     this.el.classList.toggle('is-selected', selected);
-    this.getChildView('card').setSelected(selected);
 
     if (!selected) {
       this.el.removeAttribute('tabindex');

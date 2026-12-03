@@ -341,8 +341,13 @@ context('patient interactions', function() {
       .and('not.have.class', 'messaging-card--continues');
 
     cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('have.class', 'messaging-card--selected');
+
+    cy
       .contains('.messaging-card', 'Linked patient reply.')
-      .should('not.have.class', 'messaging-card--continuation')
+      .should('not.have.class', 'messaging-card--selected')
+      .and('not.have.class', 'messaging-card--continuation')
       .find('.messaging-card__sender strong')
       .should('have.text', patientName);
 

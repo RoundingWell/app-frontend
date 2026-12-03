@@ -1,6 +1,6 @@
 import Backbone from 'backbone';
 import dayjs from 'dayjs';
-import { filter, groupBy, map } from 'underscore';
+import { each, filter, groupBy, map, some } from 'underscore';
 import hbs from 'handlebars-inline-precompile';
 import { View, CollectionView } from 'marionette';
 
@@ -32,15 +32,27 @@ const DayMessagesView = CollectionView.extend({
   },
   updateGrouping() {
     const patient = this.getOption('patient');
+    let group = [];
 
     this.children.each(view => {
       const index = this.collection.indexOf(view.model);
+      const continues = canGroupMessages(view.model, this.collection.at(index + 1), patient);
 
       view.setGrouping(
         index > 0 && canGroupMessages(this.collection.at(index - 1), view.model, patient),
-        canGroupMessages(view.model, this.collection.at(index + 1), patient),
+        continues,
       );
+      group.push(view);
+      if (continues) return;
+
+      const isSelected = some(group, card => card.model === this.selectedMessage);
+      each(group, card => card.setSelected(isSelected));
+      group = [];
     });
+  },
+  selectMessage(message) {
+    this.selectedMessage = message;
+    this.updateGrouping();
   },
 });
 
@@ -173,9 +185,9 @@ const MessagesView = View.extend({
   },
   scrollToMessage(message) {
     const day = this.days.find(model => model.get('messages').includes(message));
-    const card = this.getChildView('days').children.findByModel(day).getChildView('messages').children.findByModel(message);
-    card.setSelected(true);
-    card.focusCard();
+    const list = this.getChildView('days').children.findByModel(day).getChildView('messages');
+    list.selectMessage(message);
+    list.children.findByModel(message).focusCard();
   },
   templateContext() {
     const patient = this.getOption('patient');
