@@ -48,6 +48,12 @@ const MessageCardView = View.extend({
   setSelected(selected) {
     this.el.classList.toggle('messaging-card--selected', selected);
   },
+  // Same as the Interactions page's selected item (`InteractionMessageView.focusInteraction`).
+  focusCard() {
+    this.el.tabIndex = -1;
+    this.el.scrollIntoView({ block: 'center' });
+    this.el.focus({ preventScroll: true });
+  },
   setGrouping(continuation, continues) {
     this.el.classList.toggle('messaging-card--continuation', continuation);
     this.el.classList.toggle('messaging-card--continues', continues);
@@ -75,13 +81,14 @@ const MessageCardView = View.extend({
     }
 
     const flow = action.getFlow();
+    const entryTarget = { section: 'messages', messageId: this.model.id };
 
     if (!flow) {
-      Radio.trigger('event-router', 'patient:action', patientId, action.id);
+      Radio.trigger('event-router', 'patient:action', patientId, action.id, entryTarget);
       return;
     }
 
-    Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id);
+    Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id, entryTarget);
   },
 });
 

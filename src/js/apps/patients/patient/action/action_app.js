@@ -126,7 +126,7 @@ export default App.extend({
     this.showContent();
     this.showMenu();
     const section = entryTarget?.section;
-    this.startMessages(section);
+    this.startMessages({ ...entryTarget });
     this.activityApp = this.startActivity(section);
     this.attachmentsApp = this.startAttachments(section);
 
@@ -284,7 +284,7 @@ export default App.extend({
 
     return activityApp;
   },
-  startMessages(initialSection) {
+  startMessages({ section, messageId }) {
     if (!this.action.canHaveMessages()) return;
 
     this.getChildApp('messages').start({
@@ -292,8 +292,9 @@ export default App.extend({
       action: this.action,
       patient: this.patient,
       viewport: this.getView().getViewportElement(),
-      focusOnLoad: initialSection === 'messages',
-      scrollOnLoad: !initialSection || initialSection === 'messages',
+      focusOnLoad: section === 'messages',
+      scrollOnLoad: !section || section === 'messages',
+      messageId,
     }).catch(addError);
   },
   startAttachments(initialSection) {

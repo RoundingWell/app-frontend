@@ -171,6 +171,12 @@ const MessagesView = View.extend({
       behavior: window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth',
     });
   },
+  scrollToMessage(message) {
+    const day = this.days.find(model => model.get('messages').includes(message));
+    const card = this.getChildView('days').children.findByModel(day).getChildView('messages').children.findByModel(message);
+    card.setSelected(true);
+    card.focusCard();
+  },
   templateContext() {
     const patient = this.getOption('patient');
 
