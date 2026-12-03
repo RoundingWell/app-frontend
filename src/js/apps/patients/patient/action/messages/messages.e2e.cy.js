@@ -1416,6 +1416,126 @@ context('patient action messages', function() {
       });
   });
 
+  specify('opening a text from Interactions', function() {
+    const texts = _.times(40, index => getText({ sortAt: getDayTs(40 - index, 9), body: `Text ${ index + 1 }`, action: testAction }));
+    const oldText = texts[2];
+    const recentText = texts[38];
+    const deletedText = getText({ sortAt: getDayTs(20, 10), body: 'Deleted text', action: testAction });
+    const linked = [oldText, recentText, deletedText];
+    const rows = _.map(linked, text => getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', occurred_at: text.attributes.sort_at, expected_at: null, metadata: { message_id: text.id } },
+      relationships: { action: getRelationship(testAction), flow: getRelationship(), message: getRelationship(text) },
+    }));
+    let olderFails = false;
+
+    function assertSelected(body) {
+      cy
+        .contains('.messaging-history .messaging-card', body)
+        .should('have.class', 'messaging-card--selected')
+        .and('be.focused')
+        .and($card => {
+          const viewport = $card.closest('.patient-action')[0].getBoundingClientRect();
+          const header = $card.closest('.messaging-history').find('.messaging-history__header')[0].getBoundingClientRect();
+          const card = $card[0].getBoundingClientRect();
+
+          expect(card.top).to.be.at.least(header.bottom);
+          expect(card.bottom).to.be.at.most(viewport.bottom);
+        });
+    }
+
+    function openFromInteractions(body) {
+      cy
+        .contains('.messaging-card', body)
+        .find('.js-work')
+        .click()
+        .wait('@routeAction');
+    }
+
+    routeOrganizationMessaging(true);
+    routeMessageAction(texts, testAction, testMessaging, rows);
+
+    cy
+      .routePatientInteractions(fx => {
+        fx.data = rows;
+        fx.included = [...linked, testAction];
+
+        return fx;
+      })
+      .intercept('GET', '/api/patients/*/messages*', req => {
+        if (!isOlderMessagesRequest(req)) return;
+        req.alias = 'routeOlderMessages';
+        if (olderFails) req.reply({ forceNetworkError: true });
+      });
+
+    cy
+      .visit(`/patient/${ testPatient.id }/interactions`)
+      .wait('@routePatientInteractions');
+
+    openFromInteractions('Text 3');
+
+    assertSelected('Text 3');
+
+    cy
+      .go('back')
+      .wait('@routePatientInteractions');
+
+    openFromInteractions('Text 39');
+
+    assertSelected('Text 39');
+
+    cy
+      .go('back')
+      .wait('@routePatientInteractions');
+
+    openFromInteractions('Deleted text');
+
+    cy
+      .get('.messaging-history .messaging-card')
+      .last()
+      .should('contain', 'Text 40')
+      .and($card => {
+        const viewport = $card.closest('.patient-action')[0].getBoundingClientRect();
+        const composer = $card.closest('.messaging-history').find('.messaging-composer')[0].getBoundingClientRect();
+
+        expect($card[0].getBoundingClientRect().top).to.be.at.least(viewport.top);
+        expect(composer.bottom).to.be.at.most(viewport.bottom + 1);
+      });
+
+    cy
+      .go('back')
+      .wait('@routePatientInteractions')
+      .then(() => {
+        olderFails = true;
+      });
+
+    // Instant scrolling lets the next check see the final position, not the start of a smooth scroll.
+    cy
+      .window()
+      .then(win => {
+        const nativeMatchMedia = win.matchMedia.bind(win);
+
+        cy.stub(win, 'matchMedia').callsFake(query => {
+          if (query === '(prefers-reduced-motion: reduce)') return { matches: true };
+
+          return nativeMatchMedia(query);
+        });
+      });
+
+    openFromInteractions('Text 3');
+
+    cy
+      .wait('@routeOlderMessages');
+
+    cy
+      .get('[data-messages-region]')
+      .should('contain', 'Earlier messages could not be loaded. Try again.')
+      .and('be.focused')
+      .and($region => {
+        const actionHeader = $region.closest('.patient-action').find('.patient-action__header')[0].getBoundingClientRect();
+        expect($region[0].getBoundingClientRect().top).to.be.closeTo(actionHeader.bottom, 1);
+      });
+  });
+
   specify('live updates', function() {
     const oldest = getText({ sortAt: getDayTs(20, 9), body: 'Oldest text', action: testAction });
     const fillers = _.times(22, index => getText({ sortAt: getDayTs(10, 8, index), body: `Filler ${ index + 1 }`, action: testAction }));

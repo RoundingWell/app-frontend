@@ -52,7 +52,7 @@ export default App.extend({
         return { error };
       });
   },
-  onStart(app, { patient, action, viewport, focusOnLoad, scrollOnLoad }, { initial, composer, error }) {
+  onStart(app, { patient, action, viewport, focusOnLoad, scrollOnLoad, messageId }, { initial, composer, error }) {
     this.patient = patient;
     this.action = action;
     this.phone = composer?.phone;
@@ -83,7 +83,33 @@ export default App.extend({
     }
 
     if (focusOnLoad) this.focus();
-    if (scrollOnLoad && !error) this.getView().scrollToNewest();
+    if (scrollOnLoad && !error) this.scrollOnStart(messageId);
+  },
+  scrollOnStart(messageId) {
+    if (messageId) {
+      this.showMessage(messageId).catch(addError);
+      return;
+    }
+
+    this.getView().scrollToNewest();
+  },
+  async showMessage(id) {
+    const message = Radio.request('entities', 'messages:model', id);
+    const date = dayjs(message.get('sort_at')).format('YYYY-MM-DD');
+
+    const isShown = contains(this.window.models, message) || await this.loadOlder(signal => {
+      return Radio.request('entities', 'fetch:messages:window:toDate', this.query, this.window, date, { signal });
+    });
+
+    if (!isShown) return;
+
+    // A text deleted since the link was clicked is not in the history.
+    if (!contains(this.window.models, message)) {
+      this.getView().scrollToNewest();
+      return;
+    }
+
+    this.getView().scrollToMessage(message);
   },
   focus() {
     this.getRegion().focus();
