@@ -36,10 +36,11 @@ export default App.extend({
   onStart(app, { patient }, [messaging, actions, programAction]) {
     this.patient = patient;
     this.programAction = programAction;
+    this.actions = Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages()));
 
     this.showView(new MessagePatientView({
       messaging: messaging.get('value'),
-      collection: Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages())),
+      collection: this.actions,
       patientId: patient.id,
       canMessagePatient: !!programAction,
     }));
@@ -58,7 +59,10 @@ export default App.extend({
 
     this.getView().setMessagePatientDisabled(false);
 
-    if (isSaved) Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
+    if (!isSaved) return;
+
+    this.actions.add(action);
+    Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
   },
   handleStartFailure(error) {
     this.showView(new MessagePatientErrorView());
