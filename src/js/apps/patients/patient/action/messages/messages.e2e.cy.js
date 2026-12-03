@@ -271,7 +271,11 @@ context('patient action messages', function() {
 
     cy
       .get('[data-messages-region]')
-      .should('be.focused');
+      .should('be.focused')
+      .and($region => {
+        const actionHeader = $region.closest('.patient-action').find('.patient-action__header')[0].getBoundingClientRect();
+        expect($region[0].getBoundingClientRect().top).to.be.closeTo(actionHeader.bottom, 1);
+      });
 
     cy
       .get('.messaging-history__header')
@@ -285,14 +289,14 @@ context('patient action messages', function() {
       .then($header => {
         cy
           .contains('.messaging-history__day', getDateLabel(actionless.attributes.sort_at))
-          .scrollIntoView({ offset: { top: -$header.outerHeight() } });
+          .scrollIntoView({ offset: { top: -($header.outerHeight() + Cypress.$('.patient-action__header').outerHeight()) } });
       });
 
     cy
       .get('.messaging-history__header')
       .should($header => {
-        const scrollerTop = $header.closest('.patient-action')[0].getBoundingClientRect().top;
-        expect($header[0].getBoundingClientRect().top).to.be.closeTo(scrollerTop, 1);
+        const actionHeader = $header.closest('.patient-action').find('.patient-action__header')[0].getBoundingClientRect();
+        expect($header[0].getBoundingClientRect().top).to.be.closeTo(actionHeader.bottom, 1);
       })
       .find('.messaging-history__header-date .js-date-label')
       .should('have.text', getDateLabel(actionless.attributes.sort_at));
@@ -989,6 +993,17 @@ context('patient action messages', function() {
       .and('contain', 'See you soon.');
 
     cy
+      .get('.patient-action')
+      .scrollTo('bottom');
+
+    cy
+      .get('.patient-action__header')
+      .should($header => {
+        const viewportTop = $header.closest('.patient-action')[0].getBoundingClientRect().top;
+        expect($header[0].getBoundingClientRect().top).to.be.below(viewportTop - 1);
+      });
+
+    cy
       .get('.patient-action .js-expand-button')
       .click();
 
@@ -1171,6 +1186,13 @@ context('patient action messages', function() {
       });
 
     cy
+      .get('.patient-action__header')
+      .should($header => {
+        const viewportTop = $header.closest('.patient-action')[0].getBoundingClientRect().top;
+        expect($header[0].getBoundingClientRect().top).to.be.closeTo(viewportTop, 1);
+      });
+
+    cy
       .get('.messaging-history__day .js-date-button')
       .last()
       .click();
@@ -1251,9 +1273,10 @@ context('patient action messages', function() {
       .get('.messaging-history__header-date .js-date-label')
       .should('have.text', getDateLabel(texts[0].attributes.sort_at));
 
+    // Cypress's scroll before the click changes the current day, which rerenders the button and closes its menu.
     cy
       .get('.messaging-history__header-date .js-date-button')
-      .click();
+      .click({ scrollBehavior: false });
 
     cy
       .contains('.js-picklist-item', 'Jump to a specific date')
@@ -1938,7 +1961,7 @@ context('patient action messages', function() {
   specify('messaging off and untagged actions', function() {
     const text = getText({ body: 'Texts stay in history', action: testAction });
     const regularAction = getAction({
-      attributes: { name: 'Call patient' },
+      attributes: { name: 'Call patient', details: _.times(15, index => `Call note ${ index + 1 }`).join('\n') },
       relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
     });
     const regularText = getInteraction({
@@ -2028,6 +2051,17 @@ context('patient action messages', function() {
       .get('.patient-action__title')
       .find('.js-messages')
       .should('not.exist');
+
+    cy
+      .get('.patient-action')
+      .scrollTo('bottom');
+
+    cy
+      .get('.patient-action__header')
+      .should($header => {
+        const viewportTop = $header.closest('.patient-action')[0].getBoundingClientRect().top;
+        expect($header[0].getBoundingClientRect().top).to.be.below(viewportTop - 1);
+      });
   });
 
   specify('message patient widget', function() {

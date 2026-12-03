@@ -157,8 +157,10 @@ const MessagesView = View.extend({
     if (!day) return;
 
     const viewport = this.getOption('viewport');
+    const header = this.getUI('header')[0];
+    const headerBottom = parseFloat(getComputedStyle(header).top) + header.offsetHeight;
     const dayTop = this.getChildView('days').children.findByModel(day).el.getBoundingClientRect().top;
-    viewport.scrollTop += dayTop - viewport.getBoundingClientRect().top - this.getUI('header')[0].offsetHeight;
+    viewport.scrollTop += dayTop - viewport.getBoundingClientRect().top - headerBottom;
   },
   scrollToNewest() {
     if (!this.days.length) return;
