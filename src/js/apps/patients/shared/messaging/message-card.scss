@@ -222,3 +222,20 @@
 .messaging-card--selected.messaging-card--continues .messaging-card__bubble::after {
   border-bottom: 0;
 }
+
+.messaging-card--selected.messaging-card--continuation .messaging-card__headline {
+  border-left-color: transparent;
+  border-right-color: transparent;
+  position: relative;
+
+  &::after {
+    border-left: 1px solid var(--color-interactive);
+    border-right: 1px solid var(--color-interactive);
+    content: '';
+
+    // Overlap the bubble above so the divider can't show over the side lines.
+    inset: -1px -0.5px -0.5px;
+    pointer-events: none;
+    position: absolute;
+  }
+}

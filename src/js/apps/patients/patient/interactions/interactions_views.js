@@ -1,5 +1,5 @@
 import Backbone from 'backbone';
-import { contains, groupBy, map } from 'underscore';
+import { contains, each, groupBy, map, some } from 'underscore';
 import dayjs from 'dayjs';
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View, CollectionView } from 'marionette';
@@ -66,6 +66,7 @@ const InteractionsDayListView = CollectionView.extend({
   },
   collectionEvents: { change: 'updateGrouping' },
   childViewEvents: { 'change:message': 'updateGrouping' },
+  stateEvents: { 'change:interactionId': 'updateGrouping' },
   childViewOptions() {
     return {
       patientId: this.getOption('patientId'),
@@ -77,12 +78,22 @@ const InteractionsDayListView = CollectionView.extend({
   },
   updateGrouping() {
     const patient = Radio.request('entities', 'patients:model', this.getOption('patientId'));
+    const interactionId = this.getState().get('interactionId');
+    let group = [];
     this.children.each(view => {
       const index = this.collection.indexOf(view.model);
+      const continues = canGroupInteractions(view.model, this.collection.at(index + 1), patient);
       view.setGrouping(
         index > 0 && canGroupInteractions(this.collection.at(index - 1), view.model, patient),
-        canGroupInteractions(view.model, this.collection.at(index + 1), patient),
+        continues,
       );
+      group.push(view);
+      if (continues) return;
+      if (getCardMessage(view.model)) {
+        const isSelected = some(group, item => item.model.id === interactionId);
+        each(group, item => item.setCardSelected(isSelected));
+      }
+      group = [];
     });
   },
 });

@@ -1420,6 +1420,8 @@ context('patient action messages', function() {
     const texts = _.times(40, index => getText({ sortAt: getDayTs(40 - index, 9), body: `Text ${ index + 1 }`, action: testAction }));
     const oldText = texts[2];
     const recentText = texts[38];
+    const groupedText = getText({ sortAt: getDayTs(2, 9, 1), body: 'Grouped follow-up', action: testAction });
+    const replyText = getText({ direction: 'inbound', sortAt: getDayTs(2, 9, 2), body: 'Same-day reply' });
     const deletedText = getText({ sortAt: getDayTs(20, 10), body: 'Deleted text', action: testAction });
     const linked = [oldText, recentText, deletedText];
     const rows = _.map(linked, text => getInteraction({
@@ -1427,6 +1429,8 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(testAction), flow: getRelationship(), message: getRelationship(text) },
     }));
     let olderFails = false;
+
+    texts.splice(39, 0, groupedText, replyText);
 
     function assertSelected(body) {
       cy
@@ -1482,6 +1486,16 @@ context('patient action messages', function() {
     openFromInteractions('Text 39');
 
     assertSelected('Text 39');
+
+    cy
+      .contains('.messaging-history .messaging-card', 'Grouped follow-up')
+      .should('have.class', 'messaging-card--continuation')
+      .and('have.class', 'messaging-card--selected');
+
+    cy
+      .contains('.messaging-history .messaging-card', 'Same-day reply')
+      .should('not.have.class', 'messaging-card--continuation')
+      .and('not.have.class', 'messaging-card--selected');
 
     cy
       .go('back')
