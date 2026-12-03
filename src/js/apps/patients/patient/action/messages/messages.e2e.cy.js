@@ -1930,7 +1930,7 @@ context('patient action messages', function() {
       relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
     });
     const createdAction = getAction({
-      attributes: { name: 'Message Patient', tags: ['message'] },
+      attributes: { name: 'Message Patient', tags: ['message'], due_date: null, due_time: null },
       relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship() },
     });
     let releaseField;
@@ -2012,6 +2012,14 @@ context('patient action messages', function() {
       });
 
     cy
+      .routeAction(fx => {
+        fx.data = urgentAction;
+        fx.included.push(testPatient);
+
+        return fx;
+      });
+
+    cy
       .contains('.message-patient__action-link', 'Message Mar 3 - Urgent')
       .click();
 
@@ -2020,6 +2028,13 @@ context('patient action messages', function() {
       .should('equal', `/one/patient/${ testPatient.id }/action/${ urgentAction.id }`);
 
     cy
+      .wait('@routeAction')
+      .routeAction(fx => {
+        fx.data = testAction;
+        fx.included.push(testPatient);
+
+        return fx;
+      })
       .go('back')
       .wait('@routeAction');
 
@@ -2052,6 +2067,19 @@ context('patient action messages', function() {
       });
 
     cy
+      .routeAction(fx => {
+        fx.data = createdAction;
+        fx.included.push(testPatient);
+
+        return fx;
+      })
+      .intercept('PATCH', `/api/actions/${ createdAction.id }`, {
+        statusCode: 204,
+        body: {},
+      })
+      .as('routePatchAction');
+
+    cy
       .get('.message-patient')
       .find('.js-message-patient')
       .click();
@@ -2064,6 +2092,80 @@ context('patient action messages', function() {
       .get('.message-patient')
       .find('.js-message-patient')
       .should('not.be.disabled');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 5);
+
+    cy
+      .contains('.message-patient__action', 'Message Patient')
+      .find('.message-patient__action-details')
+      .should('have.text', 'To Do');
+
+    cy
+      .get('.patient-action')
+      .find('[data-due-date-region]')
+      .find('.due-component')
+      .click();
+
+    cy
+      .get('.datepicker')
+      .contains('Today')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .get('.message-patient__action-name')
+      .should($names => {
+        expect(_.map($names, name => name.textContent)).to.deep.equal([
+          'Message Feb 28',
+          'Message Mar 3 - Urgent',
+          'Message Patient',
+          'Message Mar 1',
+          'Message Feb 20',
+        ]);
+      });
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('To Do')
+      .click();
+
+    cy
+      .get('.picklist')
+      .contains('In Progress')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .contains('.message-patient__action', 'Message Patient')
+      .find('.message-patient__action-details')
+      .should('have.text', `In Progress · ${ dayjs().format('MMM D') }`);
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('In Progress')
+      .click();
+
+    cy
+      .get('.picklist')
+      .find('.js-picklist-item')
+      .contains('Done')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 4)
+      .and('not.contain', 'Message Patient');
 
     let releaseLeftCreate;
     const leftCreate = new Cypress.Promise(resolve => {
@@ -2145,6 +2247,17 @@ context('patient action messages', function() {
     routeMessageAction([], testAction, null);
 
     cy
+      .routePatientActions(fx => {
+        fx.data = [testAction];
+        fx.included = [testPatient];
+
+        return fx;
+      })
+      .intercept('PATCH', `/api/actions/${ testAction.id }`, {
+        statusCode: 204,
+        body: {},
+      })
+      .as('routePatchAction')
       .reload()
       .wait('@routeAction');
 
@@ -2156,6 +2269,31 @@ context('patient action messages', function() {
       .get('.message-patient')
       .find('.js-message-patient')
       .should('be.disabled');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 1)
+      .and('contain', 'Message Nov 10');
+
+    cy
+      .get('.patient-action')
+      .find('[data-state-region]')
+      .contains('To Do')
+      .click();
+
+    cy
+      .get('.picklist')
+      .find('.js-picklist-item')
+      .contains('Done')
+      .click();
+
+    cy
+      .wait('@routePatchAction');
+
+    cy
+      .get('.message-patient')
+      .find('.message-patient__actions')
+      .should('not.exist');
   });
 
   specify('message patient widget hidden and failed load', function() {

@@ -21,6 +21,7 @@ const MessagePatientActionView = View.extend({
   `,
   ui: { action: '.js-action' },
   triggers: { 'click @ui.action': 'click:action' },
+  modelEvents: { change: 'render' },
   onClickAction() {
     Radio.trigger('event-router', 'patient:action', this.getOption('patientId'), this.model.id);
   },
@@ -42,6 +43,7 @@ const MessagePatientActionsView = CollectionView.extend({
   `,
   childViewContainer: '[data-actions-region]',
   childView: MessagePatientActionView,
+  collectionEvents: { 'change:due_date change:due_time': 'sort' },
   viewComparator(viewA, viewB) {
     const dueA = viewA.model.get('due_date');
     const dueB = viewB.model.get('due_date');
@@ -71,6 +73,10 @@ const MessagePatientView = View.extend({
   regions: { actions: '[data-actions-region]' },
   ui: { messagePatient: '.js-message-patient' },
   triggers: { 'click @ui.messagePatient': 'click:messagePatient' },
+  collectionEvents: {
+    'change:_state': 'onChangeActionState',
+    'update': 'showActions',
+  },
   templateContext() {
     const { phone, status } = this.getOption('messaging') || {};
 
@@ -85,13 +91,24 @@ const MessagePatientView = View.extend({
   setMessagePatientDisabled(isDisabled) {
     this.getUI('messagePatient')[0].disabled = isDisabled;
   },
-  onRender() {
-    if (!this.collection.length) return;
+  onChangeActionState(action) {
+    if (action.isDone()) this.collection.remove(action);
+  },
+  showActions() {
+    if (!this.collection.length) {
+      this.getRegion('actions').empty();
+      return;
+    }
+
+    if (this.getRegion('actions').hasView()) return;
 
     this.showChildView('actions', new MessagePatientActionsView({
       collection: this.collection,
       patientId: this.getOption('patientId'),
     }));
+  },
+  onRender() {
+    this.showActions();
   },
 });
 
