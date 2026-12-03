@@ -8,6 +8,8 @@ import { getAction } from 'support/api/actions';
 import { testForm } from 'support/api/forms';
 import { getFlow } from 'support/api/flows';
 import { getClinician, getCurrentClinician } from 'support/api/clinicians';
+import { getComment } from 'support/api/comments';
+import { getFile } from 'support/api/files';
 import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
 import { getPatientField } from 'support/api/patient-fields';
@@ -1157,7 +1159,16 @@ context('patient action messages', function() {
 
     cy
       .get('.messaging-history .messaging-card')
-      .should('have.length', 25);
+      .should('have.length', 25)
+      .last()
+      .should('contain', 'Text 30')
+      .and($card => {
+        const viewport = $card.closest('.patient-action')[0].getBoundingClientRect();
+        const composer = $card.closest('.messaging-history').find('.messaging-composer')[0].getBoundingClientRect();
+
+        expect($card[0].getBoundingClientRect().top).to.be.at.least(viewport.top);
+        expect(composer.bottom).to.be.at.most(viewport.bottom + 1);
+      });
 
     cy
       .get('.messaging-history__day .js-date-button')
@@ -1267,6 +1278,119 @@ context('patient action messages', function() {
     cy
       .get('@routeOlderMessages.all')
       .should('have.length', 2);
+  });
+
+  specify('opening a section from the flow page', function() {
+    const sectionAction = getAction({
+      attributes: { name: 'Text follow-up', tags: ['message'] },
+      meta: { messages: { total: 30, latest: 'Text 30' } },
+      relationships: {
+        patient: getRelationship(testPatient),
+        flow: getRelationship(testFlow),
+        state: getRelationship(stateTodo),
+        files: getRelationship([getFile()]),
+        comments: getRelationship([getComment()]),
+      },
+    });
+    const texts = _.times(30, index => getText({ sortAt: getDayTs(30 - index, 9), body: `Text ${ index + 1 }`, action: sectionAction }));
+    let releaseMessages;
+
+    function releaseHeldMessages() {
+      cy
+        .wrap(null)
+        .should(() => {
+          expect(releaseMessages).to.be.a('function');
+        })
+        .then(() => {
+          releaseMessages();
+          releaseMessages = null;
+        });
+    }
+
+    function assertScrollKept(section) {
+      cy
+        .get(section)
+        .should('be.focused')
+        .closest('.patient-action')
+        .then($viewport => {
+          const scrollTop = $viewport[0].scrollTop;
+
+          releaseHeldMessages();
+
+          cy
+            .get('.messaging-history .messaging-card')
+            .should('have.length', 25);
+
+          cy
+            .wrap($viewport)
+            .should($el => {
+              expect($el[0].scrollTop).to.equal(scrollTop);
+            });
+        });
+    }
+
+    routeOrganizationMessaging(true);
+    routeMessageAction(texts, sectionAction);
+
+    cy
+      .routeFlowActions(fx => {
+        fx.data = [sectionAction];
+
+        return fx;
+      })
+      .intercept('GET', '/api/patients/*/messages*', () => {
+        return new Cypress.Promise(resolve => {
+          releaseMessages = resolve;
+        });
+      });
+
+    cy
+      .visit(`/flow/${ testFlow.id }`)
+      .wait('@routeFlowActions');
+
+    cy
+      .get('.patient-flow__action-item .js-attachments')
+      .click()
+      .wait('@routeAction');
+
+    assertScrollKept('[data-attachments-region]');
+
+    cy
+      .go('back')
+      .wait('@routeFlowActions');
+
+    cy
+      .get('.patient-flow__action-item .js-comments')
+      .click()
+      .wait('@routeAction');
+
+    assertScrollKept('[data-activity-region]');
+
+    cy
+      .go('back')
+      .wait('@routeFlowActions');
+
+    cy
+      .get('.patient-flow__action-item .js-messages')
+      .click()
+      .wait('@routeAction');
+
+    releaseHeldMessages();
+
+    cy
+      .get('[data-messages-region]')
+      .should('be.focused')
+      .find('.messaging-card')
+      .should('have.length', 25)
+      .last()
+      .should('contain', 'Text 30')
+      .and($card => {
+        const viewport = $card.closest('.patient-action')[0].getBoundingClientRect();
+        const composer = $card.closest('.messaging-history').find('.messaging-composer')[0].getBoundingClientRect();
+
+        expect($card[0].getBoundingClientRect().top).to.be.at.least(viewport.top);
+        expect(composer.bottom).to.be.at.most(viewport.bottom + 1);
+      });
   });
 
   specify('live updates', function() {

@@ -52,7 +52,7 @@ export default App.extend({
         return { error };
       });
   },
-  onStart(app, { patient, action, viewport, focusOnLoad }, { initial, composer, error }) {
+  onStart(app, { patient, action, viewport, focusOnLoad, scrollOnLoad }, { initial, composer, error }) {
     this.patient = patient;
     this.action = action;
     this.phone = composer?.phone;
@@ -83,6 +83,7 @@ export default App.extend({
     }
 
     if (focusOnLoad) this.focus();
+    if (scrollOnLoad && !error) this.getView().scrollToNewest();
   },
   focus() {
     this.getRegion().focus();
