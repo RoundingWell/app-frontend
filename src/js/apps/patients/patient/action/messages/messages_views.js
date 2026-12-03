@@ -18,6 +18,7 @@ import LayoutTemplate from './layout.hbs';
 import './messages.scss';
 
 const intl = i18n.patients.patient.action.messages.messagesViews;
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 const DayMessagesView = CollectionView.extend({
   tagName: 'ol',
@@ -158,6 +159,15 @@ const MessagesView = View.extend({
     const viewport = this.getOption('viewport');
     const dayTop = this.getChildView('days').children.findByModel(day).el.getBoundingClientRect().top;
     viewport.scrollTop += dayTop - viewport.getBoundingClientRect().top - this.getUI('header')[0].offsetHeight;
+  },
+  scrollToNewest() {
+    if (!this.days.length) return;
+
+    const viewport = this.getOption('viewport');
+    viewport.scrollBy({
+      top: this.el.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom,
+      behavior: window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'auto' : 'smooth',
+    });
   },
   templateContext() {
     const patient = this.getOption('patient');

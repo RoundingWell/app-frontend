@@ -291,6 +291,7 @@ export default App.extend({
       patient: this.patient,
       viewport: this.getView().getViewportElement(),
       focusOnLoad: initialSection === 'messages',
+      scrollOnLoad: !initialSection || initialSection === 'messages',
     }).catch(addError);
   },
   startAttachments(initialSection) {
