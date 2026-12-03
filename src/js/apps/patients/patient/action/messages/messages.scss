@@ -12,7 +12,7 @@
   margin-bottom: 16px;
   padding: 16px 0;
   position: sticky;
-  top: 0;
+  top: var(--patient-action-header-height, 0);
   z-index: 1;
 }
 

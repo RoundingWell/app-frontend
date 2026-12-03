@@ -118,7 +118,9 @@ export default App.extend({
     });
     this.listenTo(this.layoutState, 'change:formExpanded', this.renderFormExpandedState);
 
-    this.setView(new LayoutView());
+    this.setView(new LayoutView({
+      hasStickyHeader: this.action.canHaveMessages() && !this.action.hasForm(),
+    }));
     this.renderFormExpandedState();
 
     this.showContent();

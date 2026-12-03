@@ -90,6 +90,19 @@
   position: relative;
 }
 
+.patient-action--sticky-header .patient-action__header {
+  background: var(--color-page-bg);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.patient-action--sticky-header .patient-action__messages,
+.patient-action--sticky-header .patient-action__attachments,
+.patient-action--sticky-header .patient-action__activity {
+  scroll-margin-top: var(--patient-action-header-height, 0);
+}
+
 .patient-action__menu {
   position: absolute;
   right: 0;
