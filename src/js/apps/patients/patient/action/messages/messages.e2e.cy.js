@@ -103,9 +103,9 @@ context('patient action messages', function() {
     relationships: { patient: getRelationship(testPatient), flow: getRelationship(testFlow) },
   });
 
-  const testMessaging = { status: 'opted_in', phone: '+16155550190', source: 'form' };
+  const testMessaging = { status: 'texts_on', phone: '+16155550190', source: 'form' };
   const optedOut = { status: 'opted_out', phone: '+16155550190', source: 'form' };
-  const doNotContact = { status: 'dnc', phone: '+16155550190', source: 'form' };
+  const textsOff = { status: 'texts_off', phone: '+16155550190', source: 'form' };
 
   const clinician = getClinician({ attributes: { name: 'Jessica Davenport' } });
   const messageProgramAction = getProgramAction({ attributes: { name: 'Message Patient', tags: ['message'] } });
@@ -216,7 +216,8 @@ context('patient action messages', function() {
     autoReply.attributes.reason = 'auto_reply';
     const organization = getText({ sortAt: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
     const failures = [
-      ['not_opted_in', 'Patient opted out of texts.'],
+      ['texts_off', 'Texting for this patient is turned off.'],
+      ['opted_out', 'Patient opted out of texts.'],
       ['RECIPIENT_NOT_REACHABLE', 'This number can\'t receive texts.'],
       ['UNKNOWN_ERROR', ''],
     ];
@@ -263,7 +264,7 @@ context('patient action messages', function() {
       .and('not.contain', 'Unsent draft')
       .and('not.contain', 'Emailed discharge papers')
       .find('.messaging-card')
-      .should('have.length', 14);
+      .should('have.length', 15);
 
     cy
       .get('.patient-action__title')
@@ -2040,7 +2041,7 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .should('not.contain', 'To Omar Porter');
 
-    routeMessageAction([], testAction, doNotContact, [call]);
+    routeMessageAction([], testAction, textsOff, [call]);
 
     cy
       .reload()
@@ -2050,7 +2051,7 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-input')
       .should('be.disabled')
-      .and('have.attr', 'placeholder', 'Do Not Contact');
+      .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
 
     routeMessageAction([], testAction, null, [call]);
 
@@ -2062,7 +2063,7 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-input')
       .should('be.disabled')
-      .and('have.attr', 'placeholder', 'Omar hasn\'t opted in to texts.');
+      .and('have.attr', 'placeholder', 'Omar has no texting number.');
 
     cy
       .get('.messaging-history__header')
@@ -2302,9 +2303,15 @@ context('patient action messages', function() {
       });
 
     cy
+      .get('.message-patient')
+      .find('.widgets__heading')
+      .first()
+      .should('have.text', 'Texting');
+
+    cy
       .get('.message-patient__opt-in')
       .should('contain', '(615) 555-0190')
-      .and('contain', 'Opted In');
+      .and('contain', 'Texts On');
 
     cy
       .get('.message-patient__actions')
@@ -2547,7 +2554,7 @@ context('patient action messages', function() {
       .find('.message-patient__actions')
       .should('not.exist');
 
-    routeMessageAction([], testAction, doNotContact);
+    routeMessageAction([], testAction, textsOff);
 
     cy
       .reload()
@@ -2555,7 +2562,10 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('have.text', 'Do Not Contact');
+      .should('contain', '(615) 555-0190')
+      .and('contain', 'Texts Off')
+      .find('.message-patient__opted-out')
+      .should('not.exist');
 
     cy
       .get('.message-patient')
@@ -2581,7 +2591,7 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('have.text', 'No mobile number');
+      .should('have.text', 'No texting number');
 
     cy
       .get('.message-patient')
@@ -2655,7 +2665,7 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('contain', 'Opted In');
+      .should('contain', 'Texts On');
 
     cy
       .get('.message-patient')
@@ -2671,7 +2681,7 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('contain', 'Opted In');
+      .should('contain', 'Texts On');
 
     cy
       .get('.message-patient')
@@ -2687,7 +2697,7 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('contain', 'Opted In');
+      .should('contain', 'Texts On');
 
     cy
       .get('.message-patient')

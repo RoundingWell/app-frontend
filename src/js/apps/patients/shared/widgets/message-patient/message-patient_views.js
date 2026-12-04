@@ -60,15 +60,15 @@ const MessagePatientActionsView = CollectionView.extend({
 const MessagePatientView = View.extend({
   className: 'message-patient',
   template: hbs`
-    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.optInStatus }}</div>
+    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.texting }}</div>
     <div class="message-patient__opt-in">
-      {{~#if isDnc}}{{ @intl.patients.shared.widgets.messagePatientViews.doNotContact }}{{else if phone}}
-        {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.optedIn }}</span>{{/if}}
+      {{~#if phone}}
+        {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else if isTextsOn}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOn }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOff }}</span>{{/if}}
         <span class="message-patient__phone">{{formatPhoneNumber phone}}</span>
-      {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noMobileNumber }}{{/if~}}
+      {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noTextingNumber }}{{/if~}}
     </div>
     <div data-actions-region></div>
-    {{#if canMessagePatient}}<button class="button button--primary message-patient__button js-message-patient" type="button" {{#unless isOptedIn}}disabled{{/unless}}>{{far "paper-plane-top"}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.messagePatient }}</span></button>{{/if}}
+    {{#if canMessagePatient}}<button class="button button--primary message-patient__button js-message-patient" type="button" {{#unless isTextsOn}}disabled{{/unless}}>{{far "paper-plane-top"}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.messagePatient }}</span></button>{{/if}}
   `,
   regions: { actions: '[data-actions-region]' },
   ui: { messagePatient: '.js-message-patient' },
@@ -82,9 +82,8 @@ const MessagePatientView = View.extend({
 
     return {
       phone,
-      isDnc: status === 'dnc',
       isOptedOut: status === 'opted_out',
-      isOptedIn: status === 'opted_in',
+      isTextsOn: status === 'texts_on',
       canMessagePatient: this.getOption('canMessagePatient'),
     };
   },

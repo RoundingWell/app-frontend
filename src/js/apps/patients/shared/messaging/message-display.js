@@ -5,7 +5,8 @@ import i18n from 'js/i18n';
 
 const intl = i18n.patients.shared.interactions.interactionItemView;
 export const FAILURE_REASONS = {
-  not_opted_in: intl.optedOut,
+  texts_off: intl.textsOff,
+  opted_out: intl.optedOut,
   RECIPIENT_NOT_OPTED_IN: intl.optedOut,
   RECIPIENT_NOT_REACHABLE: intl.cantReceiveTexts,
 };
