@@ -9,6 +9,7 @@ import { testForm } from 'support/api/forms';
 import { getFlow } from 'support/api/flows';
 import { getClinician, getCurrentClinician } from 'support/api/clinicians';
 import { getComment } from 'support/api/comments';
+import { getActivity } from 'support/api/events';
 import { getFile } from 'support/api/files';
 import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
@@ -2103,7 +2104,22 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(regularAction), flow: getRelationship() },
     });
 
+    const renameActivity = getActivity({
+      event_type: 'ActionNameUpdated',
+      source: 'system',
+      value: 'Message Mar 3 - Urgent',
+      previous: 'Message Mar 3',
+      reason: 'Urgent keyword match: "infected"',
+    });
+
     routeMessageAction([text]);
+
+    cy
+      .routeActionActivity(fx => {
+        fx.data = [renameActivity];
+
+        return fx;
+      });
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -2115,7 +2131,8 @@ context('patient action messages', function() {
 
     cy
       .get('.patient-action__activity')
-      .should('not.contain', 'Texts stay in history');
+      .should('not.contain', 'Texts stay in history')
+      .and('contain', 'Action name updated from Message Mar 3 to Message Mar 3 - Urgent due to Urgent keyword match: "infected"');
 
     cy
       .get('.patient-action__title')
@@ -2169,13 +2186,22 @@ context('patient action messages', function() {
       .routeWorkspaces();
 
     cy
+      .routeActionActivity(fx => {
+        fx.data = [renameActivity];
+
+        return fx;
+      });
+
+    cy
       .visit(`/patient/${ testPatient.id }/action/${ regularAction.id }`)
       .wait('@routeAction');
 
     cy
       .get('.patient-action__activity')
       .should('contain', 'Regular action text')
-      .and('contain', 'Linked activity text');
+      .and('contain', 'Linked activity text')
+      .and('contain', 'Action name updated from Message Mar 3 to Message Mar 3 - Urgent')
+      .and('not.contain', 'due to');
 
     cy
       .get('.messaging-history')
