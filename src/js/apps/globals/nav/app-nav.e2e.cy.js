@@ -996,7 +996,7 @@ context('App Nav', function() {
 
     cy
       .getRadio(Radio => {
-        Radio.trigger('event-router', 'default');
+        Radio.request('router', 'navigate:event', 'root');
       });
 
     cy

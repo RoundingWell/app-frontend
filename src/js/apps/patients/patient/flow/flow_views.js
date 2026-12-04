@@ -227,7 +227,13 @@ const ActionItemView = View.extend({
     this.getUI('primary')[0].focus({ preventScroll: true });
   },
   navigateToAction(entryTarget) {
-    Radio.trigger('event-router', 'patient:flow:action', this.model.getPatient().id, this.model.getFlow().id, this.model.id, entryTarget);
+    Radio.request('router', 'navigate:event', 'patient:flow:action', {
+      patientId: this.model.getPatient().id,
+      flowId: this.model.getFlow().id,
+      actionId: this.model.id,
+    }, {
+      info: { entryTarget },
+    });
   },
   onClickSurface() {
     this.navigateToAction();

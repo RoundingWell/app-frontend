@@ -14,7 +14,7 @@ const ErrorView = View.extend({
     'click .js-back': 'click:back',
   },
   onClickBack() {
-    Radio.trigger('event-router', 'default');
+    Radio.request('router', 'navigate:event', 'root');
   },
   templateContext() {
     return this.options;

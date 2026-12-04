@@ -2,16 +2,16 @@ import 'js/base/setup';
 import 'js/i18n';
 
 import { get } from 'underscore';
-import Backbone from 'backbone';
-import { addError } from 'js/datadog';
+import { Radio } from 'marionette';
+import { addError, trackRouteView } from 'js/datadog';
 
 import 'scss/provider-core.scss';
 import 'scss/app-root.scss';
 
 import initPlatform from 'js/utils/platform';
-import handleErrors from 'js/utils/handle-errors';
 
 import App from 'js/base/app';
+import router from 'js/router';
 import listenToUserActivity from 'js/utils/user-activity';
 
 import Datepicker from 'js/components/datepicker';
@@ -24,7 +24,8 @@ import 'js/entities-service';
 import AlertService from 'js/services/alert';
 import BootstrapService from 'js/services/bootstrap';
 import HistoryService from 'js/services/history';
-import LastestListService from 'js/services/latest-list';
+import RouterRadioService, { reportRouteError } from 'js/services/router-radio';
+import LatestListService from 'js/services/latest-list';
 import ModalService from 'js/services/modal';
 import PatientModalService from 'js/services/patient-modal';
 import WSService from 'js/services/ws';
@@ -45,6 +46,7 @@ const Application = App.extend({
   },
   radioRequests: {
     'show:pop': 'showPop',
+    'show:unknownError': 'showUnknownError',
   },
 
   initialize() {
@@ -73,6 +75,15 @@ const Application = App.extend({
     Optionlist.setRegion(popRegion);
   },
 
+  showUnknownError(status) {
+    Radio.trigger('app-error', 'unknownError', status);
+    Radio.request('router', 'navigate:event', 'unknownError', {}, {
+      info: {
+        status,
+      },
+    });
+  },
+
   showPop(view, opts) {
     const popRegion = this.getView().getRegion('pop');
     return popRegion.show(view, opts);
@@ -81,7 +92,6 @@ const Application = App.extend({
   startServices() {
     const rootView = this.getView();
     new AlertService({ region: rootView.getRegion('alert') });
-    new LastestListService();
     new ModalService({
       modalRegion: rootView.getRegion('modal'),
       modalSmallRegion: rootView.getRegion('modalSmall'),
@@ -106,28 +116,28 @@ const Application = App.extend({
 
     signal.throwIfAborted();
 
-    // Bootstrap failures belong to the startup screen. Register the error router
-    // before the app-frame routers, once bootstrap has completed successfully.
+    // Bootstrap failures belong to the startup screen; routing starts after bootstrap.
     this.addChildApp('error', new ErrorApp({ region: this.getView().getRegion('error') }));
 
-    return this.startAppFrame(bootstrapService, AppFrameApp);
+    return this.startAppFrame(bootstrapService, AppFrameApp, signal);
   },
 
-  async startAppFrame(bootstrapService, AppFrameApp) {
+  async startAppFrame(bootstrapService, AppFrameApp, signal) {
     const currentUser = bootstrapService.getCurrentUser();
 
     if (!currentUser.hasTeam() || !currentUser.isEnabled()) return { currentUser };
 
     const appFrameApp = this.addChildApp('appFrame', new AppFrameApp());
-    this.listenToOnce(appFrameApp, 'before:start', this.startHistory);
+    this.startRoutingServices();
 
     const appView = this.getView().appView;
-    await this.getChildApp('appFrame').start({
+    await appFrameApp.startSession({
+      currentUser,
       contentRegion: appView.getRegion('content'),
       navRegion: appView.getRegion('nav'),
       setNavMinimized: appView.setNavMinimized.bind(appView),
       sidebarRegion: appView.getRegion('sidebar'),
-    });
+    }, signal);
 
     return { currentUser };
   },
@@ -141,25 +151,17 @@ const Application = App.extend({
   showStartFailure(error) {
     const isNotSetup = error === 'No workspaces found' || get(error, ['response', 'status']) === 403;
 
-    if (!isNotSetup && this.getChildApp('error')?.isRunning()) {
-      this.getView().getRegion('preloader').currentView.dismiss();
-      return handleErrors(error).catch(reportedError => window.reportError(reportedError));
-    }
-
     addError(get(error, 'responseData', error));
 
     if (isNotSetup) {
       this.getView().getRegion('preloader').show(new NotSetupView());
-      this.showView();
       return;
     }
 
     this.getView().getRegion('preloader').currentView.showError();
-    this.showView();
   },
 
   onStart(app, options, { currentUser }) {
-    this.showView();
     this.startDialer().catch(addError);
 
     if (!currentUser.hasTeam() || !currentUser.isEnabled()) {
@@ -170,10 +172,19 @@ const Application = App.extend({
     this.getView().getRegion('preloader').currentView.dismiss();
   },
 
-  startHistory() {
-    Backbone.history.start({ pushState: true });
+  startRoutingServices() {
+    this.addChildApp('latestList', new LatestListService());
+    this.listenTo(router, 'route', this.onRoute);
+    this.listenTo(router, 'route:error', reportRouteError);
+    this.addChildApp('history', new HistoryService());
+    this.addChildApp('routerRadio', new RouterRadioService());
+  },
 
-    new HistoryService();
+  onRoute(match) {
+    trackRouteView(match);
+    if (this.getChildApp('error').routeTo(match)) {
+      this.getChildApp('appFrame').clearRoute();
+    }
   },
 });
 

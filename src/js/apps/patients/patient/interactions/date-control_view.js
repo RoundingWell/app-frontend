@@ -138,7 +138,10 @@ const InteractionDateControlView = View.extend({
     this.listenTo(modal, 'select:date', date => this.triggerMethod('select:date', date));
     this.listenToOnce(modal, 'destroy', () => {
       this.dateModal = null;
-      this.focusDate();
+      // History can close the modal before the outgoing control detaches.
+      window.requestAnimationFrame(() => {
+        if (this.isAttached() && document.activeElement === document.body) this.focusDate();
+      });
     });
     Radio.request('modal', 'show:custom', modal);
   },

@@ -467,7 +467,7 @@ context('Noncontext Form', function() {
       });
 
     cy.getRadio(Radio => {
-      Radio.trigger('event-router', 'patient:form', testPatient.id, testForm.id);
+      Radio.request('router', 'navigate:event', 'patient:form', { patientId: testPatient.id, formId: testForm.id });
     });
 
     cy

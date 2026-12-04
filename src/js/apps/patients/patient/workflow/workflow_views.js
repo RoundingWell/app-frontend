@@ -128,7 +128,10 @@ const ActionItemView = View.extend({
     this.navigateToAction();
   },
   navigateToAction() {
-    Radio.trigger('event-router', 'patient:action', this.model.getPatient().id, this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:action', {
+      patientId: this.model.getPatient().id,
+      actionId: this.model.id,
+    });
   },
   onClickPrimary(event) {
     event.stopPropagation();
@@ -259,7 +262,10 @@ const FlowItemView = View.extend({
     this.navigateToFlow();
   },
   navigateToFlow() {
-    Radio.trigger('event-router', 'patient:flow', this.model.getPatient().id, this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:flow', {
+      patientId: this.model.getPatient().id,
+      flowId: this.model.id,
+    });
   },
   onClickPrimary(event) {
     event.stopPropagation();
@@ -370,13 +376,13 @@ const LayoutView = View.extend({
     'click .js-workflow-open': 'click:open',
   },
   onClickInteractions() {
-    Radio.trigger('event-router', 'patient:interactions', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:interactions', { patientId: this.model.id });
   },
   onClickClosed() {
-    Radio.trigger('event-router', 'patient:workflow:closed', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow:closed', { patientId: this.model.id });
   },
   onClickOpen() {
-    Radio.trigger('event-router', 'patient:workflow', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.model.id });
   },
   onRender() {
     if (this.getOption('status') === 'done' || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;

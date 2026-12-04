@@ -39,11 +39,14 @@ const ContextTrailView = View.extend({
     this.listenTo(contextTrail, 'change:context', this.render);
   },
   onClickPatient() {
-    Radio.trigger('event-router', 'patient:workflow', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.model.id });
   },
   onClickFlow() {
     const { flowId } = this.contextTrail.get('context');
-    Radio.trigger('event-router', 'patient:flow', this.model.id, flowId);
+    Radio.request('router', 'navigate:event', 'patient:flow', {
+      patientId: this.model.id,
+      flowId,
+    });
   },
   templateContext() {
     const context = this.contextTrail.get('context') || {};
