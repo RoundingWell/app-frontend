@@ -125,7 +125,7 @@ The `interactions` category renders the patient’s three most recent interactio
 
 The `messagePatient` category shows the patient's texting opt-in status (from the `messaging` patient field) and links to their open `message`-tagged actions. It does not require widget `values`. It is hidden, along with a panel that holds only this widget, when messaging is off for the organization or workspace.
 
-Set `definition.program_action_id` to show a **Message Patient** button. Each click creates a new action for the patient from that program action and opens it. The button is hidden without `program_action_id` or when the user can't add work (`work:own`), and disabled unless the patient is opted in.
+Set `definition.program_action_id` to show a **New Message Action** button. Each click creates a new action for the patient from that program action and opens it. The button is hidden without `program_action_id` or when the user can't add work (`work:own`), and disabled unless the patient is opted in.
 
 ```json
 {

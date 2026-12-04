@@ -322,7 +322,7 @@ careOptsFrontend:
           doNotContact: Do Not Contact
           loadError: Messaging details could not be loaded.
           loading: Loading messaging details…
-          messagePatient: Message Patient
+          messagePatient: New Message Action
           noMobileNumber: No mobile number
           openMessageActions: Open Message Actions
           optedIn: Opted In
