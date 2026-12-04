@@ -14,6 +14,7 @@ import { ActionView, ReadOnlyActionView } from 'js/apps/patients/patient/action/
 import { FormLayoutView } from 'js/apps/patients/patient/action/action-forms_views';
 import ActivityApp from 'js/apps/patients/patient/action/action-activity_app';
 import AttachmentsApp from 'js/apps/patients/patient/action/action-attachments_app';
+import MessagesApp from 'js/apps/patients/patient/action/messages/messages_app';
 import FormApp from 'js/apps/patients/patient/form/form_app';
 
 export default App.extend({
@@ -21,6 +22,7 @@ export default App.extend({
     activity: ActivityApp,
     attachments: AttachmentsApp,
     form: FormApp,
+    messages: MessagesApp,
   },
   initialize() {
     this.listenTo(this.getChildApp('form'), 'toggle:expanded', this.onToggleFormExpanded);
@@ -116,13 +118,17 @@ export default App.extend({
     });
     this.listenTo(this.layoutState, 'change:formExpanded', this.renderFormExpandedState);
 
-    this.setView(new LayoutView());
+    this.setView(new LayoutView({
+      hasStickyHeader: this.action.canHaveMessages() && !this.action.hasForm(),
+    }));
     this.renderFormExpandedState();
 
     this.showContent();
     this.showMenu();
-    this.activityApp = this.startActivity(entryTarget?.section);
-    this.attachmentsApp = this.startAttachments(entryTarget?.section);
+    const section = entryTarget?.section;
+    this.startMessages({ ...entryTarget });
+    this.activityApp = this.startActivity(section);
+    this.attachmentsApp = this.startAttachments(section);
 
     this.updateContext();
 
@@ -184,6 +190,7 @@ export default App.extend({
     this.listenTo(actionView, {
       'click:attachments': () => this.attachmentsApp.focus(),
       'click:comments': () => this.activityApp.focus(),
+      'click:messages': () => this.getChildApp('messages').focus(),
     });
   },
   showMenu() {
@@ -272,9 +279,23 @@ export default App.extend({
       action: this.action,
       patient: this.patient,
       focusOnLoad: initialSection === 'comments',
+      excludeTexts: this.action.canHaveMessages(),
     }).catch(addError);
 
     return activityApp;
+  },
+  startMessages({ section, messageId }) {
+    if (!this.action.canHaveMessages()) return;
+
+    this.getChildApp('messages').start({
+      region: this.getView().getRegion('messages'),
+      action: this.action,
+      patient: this.patient,
+      viewport: this.getView().getViewportElement(),
+      focusOnLoad: section === 'messages',
+      scrollOnLoad: !section || section === 'messages',
+      messageId,
+    }).catch(addError);
   },
   startAttachments(initialSection) {
     const attachmentsApp = this.getChildApp('attachments');

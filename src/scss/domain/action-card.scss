@@ -7,6 +7,40 @@
   height: 24px;
 }
 
+.action-card__messages {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: color(blue);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 12px;
+  gap: var(--space-1);
+  height: 24px;
+  justify-content: center;
+  line-height: 1;
+  min-width: 16px;
+  padding: 0;
+  white-space: nowrap;
+
+  &:focus,
+  &:hover {
+    color: color(blue, dark);
+  }
+
+  &:focus-visible {
+    outline: 2px solid color(blue);
+    outline-offset: 2px;
+  }
+
+  .icon {
+    font-size: 14px;
+    width: 14px;
+  }
+}
+
 .action-card__tool:empty,
 .action-card__tool:has(> :empty) {
   display: none;

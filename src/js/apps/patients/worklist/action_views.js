@@ -50,6 +50,8 @@ const ActionItemView = View.extend({
       owner: this.model.getOwner().get('name'),
       attachmentCount: this.model.getFiles().length,
       commentCount: this.model.commentCount(),
+      hasMessages: this.model.canHaveMessages(),
+      messageCount: this.model.messageCount(),
     };
   },
   initialize({ state, selectedPatientId }) {
@@ -71,6 +73,7 @@ const ActionItemView = View.extend({
     'click .js-primary': 'onClickPrimary',
     'click .js-attachments': 'onClickAttachments',
     'click .js-comments': 'onClickComments',
+    'click .js-messages': 'onClickMessages',
     'click .js-no-click': stopEventPropagation,
     'click .js-action-surface': 'onClickSurface',
   },
@@ -107,6 +110,10 @@ const ActionItemView = View.extend({
   onClickComments(event) {
     event.stopImmediatePropagation();
     this.navigateToActionSection('comments');
+  },
+  onClickMessages(event) {
+    event.stopImmediatePropagation();
+    this.navigateToActionSection('messages');
   },
   navigateToActionSection(section) {
     this.navigateToAction({ section });

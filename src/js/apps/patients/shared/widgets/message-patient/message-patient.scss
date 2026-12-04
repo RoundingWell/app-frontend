@@ -1,0 +1,71 @@
+.message-patient__phone {
+  display: block;
+}
+
+.message-patient__opted-out {
+  color: #{$error-color};
+}
+
+.message-patient__actions {
+  margin-top: var(--space-3);
+}
+
+.message-patient__action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.message-patient__action + .message-patient__action {
+  margin-top: var(--space-2);
+}
+
+.message-patient__action-link {
+  background: none;
+  border: 0;
+  color: color(blue);
+  cursor: pointer;
+  display: block;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.message-patient__action-link:focus-visible {
+  outline: 2px solid color(blue);
+  outline-offset: 2px;
+}
+
+.message-patient__action-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.message-patient__action-details {
+  color: var(--color-text-secondary);
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.message-patient__button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-3);
+  width: 100%;
+}
+
+.message-patient__error {
+  color: var(--color-text-secondary);
+}
+
+.message-patient__loading-line {
+  height: 16px;
+  width: 60%;
+}
+
+.message-patient__loading-line + .message-patient__loading-line {
+  margin-top: var(--space-2);
+  width: 80%;
+}

@@ -90,7 +90,7 @@ const FormRespondedTemplate = hbs`
 
 const NameUpdatedTemplate = hbs`
   {{far icon}}
-  {{formatHTMLMessage (intlGet (getI18nSource "nameUpdated")) name = name team = team to_name = value from_name = previous}}
+  {{formatHTMLMessage (intlGet (getI18nSource nameUpdatedKey)) name = name team = team to_name = value from_name = previous reason = reason}}
   <span class="patient-action__activity-date">{{formatDateTime date "AT_TIME"}}</span>
 `;
 
@@ -272,6 +272,7 @@ const ActivityView = View.extend({
     const team = this.model.getTeam();
     const state = this.model.getState();
     const sourceI18n = `patients.patient.action.activityViews.${ this.model.get('source') }`;
+    const reason = this.getOption('showReason') && this.model.get('reason');
 
     return {
       icon: ACTIVITY_ICONS[this.model.get('event_type')],
@@ -282,6 +283,8 @@ const ActivityView = View.extend({
       to_state: this._getModelName(state),
       program: this._getModelName(program),
       form: this._getModelName(form),
+      reason,
+      nameUpdatedKey: reason ? 'nameUpdatedWithReason' : 'nameUpdated',
       getI18nSource(key) {
         return `${ sourceI18n }.${ key }`;
       },
@@ -303,7 +306,7 @@ const ActivitiesView = CollectionView.extend({
     return (model.type === 'events') ? ActivityView : CommentView;
   },
   childViewOptions() {
-    return { tagName: 'div', activity: true, patientId: this.getOption('patientId') };
+    return { tagName: 'div', activity: true, patientId: this.getOption('patientId'), showReason: this.model.canHaveMessages() };
   },
   childViewTriggers: {
     'remove:comment': 'remove:comment',

@@ -1,0 +1,73 @@
+import { Radio } from 'marionette';
+
+import { addError } from 'js/datadog';
+
+import App from 'js/base/app';
+
+import { MessagePatientView, MessagePatientLoadingView, MessagePatientErrorView } from './message-patient_views';
+
+export default App.extend({
+  viewEvents: {
+    'click:messagePatient': 'onClickMessagePatient',
+  },
+  onBeforeStart() {
+    this.showView(new MessagePatientLoadingView());
+  },
+  prepareStart({ patient, programActionId }, { signal }) {
+    const states = Radio.request('workspace', 'current').getStates().groupByDone().notDone.getFilterIds();
+    const canAddWork = Radio.request('bootstrap', 'currentUser').can('work:own');
+
+    return Promise.all([
+      Radio.request('entities', 'fetch:patientFields:model', {
+        _patient: patient.getResource(),
+        name: 'messaging',
+      }, { signal }),
+      Radio.request('entities', 'fetch:actions:collection:byPatient', {
+        patientId: patient.id,
+        filter: { states },
+      }, { signal }),
+      programActionId && canAddWork && Radio.request('entities', 'fetch:programActions:model', programActionId, { signal })
+        .catch(error => {
+          signal.throwIfAborted();
+          addError(error);
+        }),
+    ]);
+  },
+  onStart(app, { patient }, [messaging, actions, programAction]) {
+    this.patient = patient;
+    this.programAction = programAction;
+    this.actions = Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages()));
+
+    this.showView(new MessagePatientView({
+      messaging: messaging.get('value'),
+      collection: this.actions,
+      patientId: patient.id,
+      canMessagePatient: !!programAction,
+    }));
+  },
+  async onClickMessagePatient() {
+    const action = this.programAction.createAction({ patient: this.patient });
+
+    this.getView().setMessagePatientDisabled(true);
+
+    const isSaved = await action.saveAll().then(() => true, error => {
+      addError(error);
+      return false;
+    });
+
+    if (!this.isRunning()) return;
+
+    this.getView().setMessagePatientDisabled(false);
+
+    if (!isSaved) return;
+
+    this.actions.add(action);
+    Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
+  },
+  handleStartFailure(error) {
+    this.showView(new MessagePatientErrorView());
+    addError(error);
+
+    return false;
+  },
+});
