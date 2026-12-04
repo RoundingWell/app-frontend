@@ -36,7 +36,7 @@ export default App.extend({
       .then(messaging => {
         const { status, phone } = messaging.get('value') || {};
 
-        return { status, phone: status === 'opted_in' ? phone : undefined };
+        return { status, phone: status === 'texts_on' ? phone : undefined };
       }, error => {
         signal.throwIfAborted();
         addError(error);

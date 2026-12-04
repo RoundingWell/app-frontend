@@ -35,10 +35,9 @@ const ComposerView = View.extend({
 
     const status = this.getOption('status');
 
-    if (status === 'opted_out') return 'optedOut';
-    if (status === 'dnc') return 'doNotContact';
+    if (!status) return 'noTextingNumber';
 
-    return 'notOptedIn';
+    return status === 'opted_out' ? 'optedOut' : 'textsOff';
   },
   templateContext() {
     const patient = this.getOption('patient');

@@ -1,5 +1,7 @@
-.message-patient__phone {
-  display: block;
+.message-patient__opt-in {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
 }
 
 .message-patient__opted-out {

@@ -264,7 +264,7 @@ context('patient interactions', function() {
       sentText(1, { body: `Linked follow-up text. ${ 'More detail. '.repeat(80) }` }),
       sentText(2, { direction: 'inbound', status: 'received', body: 'Linked patient reply.' }, { author: getRelationship() }),
       sentText(3, { body: 'Linked auto-reply.', reason: 'auto_reply' }, { author: getRelationship() }),
-      sentText(4, { status: 'failed', body: 'Linked failed text.', failure_reason: { code: 'not_opted_in' } }),
+      sentText(4, { status: 'failed', body: 'Linked failed text.', failure_reason: { code: 'opted_out' } }),
       sentText(5, { status: 'scheduled', body: 'Linked scheduled text.' }),
       sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { action: getRelationship(), author: getRelationship() }),
       sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { action: getRelationship(), author: getRelationship() }),
