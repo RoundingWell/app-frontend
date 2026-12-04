@@ -71,6 +71,7 @@ careOptsFrontend:
             formResponded: '<strong>{ name }</strong> ({ team }) worked on the form { form }'
             formUpdated: '<strong>{ name }</strong> ({ team }) added the form { form }'
             nameUpdated: '<strong>{ name }</strong> ({ team }) updated the name of this action from { from_name } to { to_name }'
+            nameUpdatedWithReason: '<strong>{ name }</strong> ({ team }) updated the name of this action from { from_name } to { to_name } due to { reason }'
             stateUpdated: '<strong>{ name }</strong> ({ team }) changed the state to { to_state }'
             teamAssigned: '<strong>{ name }</strong> ({ team }) changed the owner to { to_team }'
           system:
@@ -86,6 +87,7 @@ careOptsFrontend:
             formResponded: '<strong>Form</strong> { form } worked on'
             formUpdated: '<strong>Form</strong> { form } added'
             nameUpdated: '<strong>Action name</strong> updated from { from_name } to { to_name }'
+            nameUpdatedWithReason: '<strong>Action name</strong> updated from { from_name } to { to_name } due to { reason }'
             stateUpdated: '<strong>State</strong> changed to { to_state }'
             teamAssigned: '<strong>Owner</strong> changed to { to_team }'
           activityHeadingText: Activity
