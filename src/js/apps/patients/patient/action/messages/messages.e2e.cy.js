@@ -2334,7 +2334,7 @@ context('patient action messages', function() {
       .get('.message-patient')
       .find('.js-message-patient')
       .should('not.be.disabled')
-      .and('contain', 'Message Patient')
+      .and('contain', 'New Message Action')
       .click();
 
     cy
