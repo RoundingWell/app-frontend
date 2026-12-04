@@ -221,12 +221,17 @@ anonymous GitHub requests. Verify both jobs can access the existing variables
 in the no-deployment pilot; do not copy the key to a broader scope or use the
 org-wide RoundingWell App.
 
-**Before merging:** provision and pilot the restricted
-`app-frontend-production-approval-read` context. It needs:
+**Verifier context:** `verify-production-approval` uses the existing `aws-prod`
+context. RoundingWell accepted reusing the deploy role for this job because it
+runs the reviewed `develop` checkout and that same role is already used by the
+production deploy job. The verifier assumes the role after the manual hold and
+**before** it checks that the approver is independent. This is not an AWS
+permission boundary; the actual deploy job still requires successful verification.
 
-- `AWS_ROLE_ARN` for a read-only artifact role that can read archive metadata
-  in `rw-frontend-artifacts-dev/app-frontend/`. Do not give it the production
-  deploy role.
+Confirm `aws-prod` supplies:
+
+- `AWS_ROLE_ARN` for the existing deploy role. The verifier uses it to read
+  archive metadata in `rw-frontend-artifacts-dev/app-frontend/`.
 - `CIRCLECI_APPROVAL_READ_TOKEN` for a read-scoped CircleCI OAuth credential
   that can list the exact workflow's jobs via API v2. A v1 project token will
   not work. Arrange credential refresh/rotation before enabling the hold.
@@ -249,8 +254,7 @@ a modified copy of the YAML could remove its own checks. Use an administrator-
 managed trigger restriction or organization policy that denies an app-frontend
 deploy using the wrong repository, config path, config ref, or checkout ref,
 including attempts from alternate configurations that omit this verifier.
-Do not rely on picker defaults or on restricting only the verifier's read
-context. If implementing the restriction at the context boundary, keep it
+Do not rely on picker defaults or on the repository checkout checks alone. If implementing the restriction at the context boundary, keep it
 scoped to app-frontend, preserve the intended sandbox and demo paths from the
 protected deploy definition, and verify that the production context cannot be
 requested by alternate config. Confirm this with a no-deployment negative
