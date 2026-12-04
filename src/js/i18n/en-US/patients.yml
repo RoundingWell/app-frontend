@@ -261,6 +261,7 @@ careOptsFrontend:
           notDelivered: Not delivered
           notDeliveredTo: Not delivered to {phone}.
           optedOut: Patient opted out of texts.
+          textsOff: Texting for this patient is turned off.
           message: Message
           call: Call
           voicemail: Voicemail
@@ -303,12 +304,12 @@ careOptsFrontend:
           loadError: Interactions could not be loaded.
       messaging:
         composerView:
-          doNotContact: Do Not Contact
           heading: New Message
-          notOptedIn: '{name} hasn''t opted in to texts.'
+          noTextingNumber: '{name} has no texting number.'
           optedOut: '{name} opted out of texts.'
           placeholder: Write a message to {name}…
           send: Send
+          textsOff: Texting {name} is turned off.
           to: To
         messageCardView:
           notDelivered: Not delivered
@@ -321,15 +322,15 @@ careOptsFrontend:
           viaSmsAutoReply: via SMS auto-reply
       widgets:
         messagePatientViews:
-          doNotContact: Do Not Contact
           loadError: Messaging details could not be loaded.
           loading: Loading messaging details…
           messagePatient: New Message Action
-          noMobileNumber: No mobile number
+          noTextingNumber: No texting number
           openMessageActions: Open Message Actions
-          optedIn: Opted In
           optedOut: Opted Out
-          optInStatus: Opt In Status
+          texting: Texting
+          textsOff: Texts Off
+          textsOn: Texts On
         recentInteractionsViews:
           interactionsTab: Interactions
           message: Message
