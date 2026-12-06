@@ -1,4 +1,4 @@
-import { map, reject, isArray, isEmpty } from 'underscore';
+import { map, reject, isArray, isEmpty, isEqual, uniq } from 'underscore';
 import Backbone from 'backbone';
 import { Radio } from 'marionette';
 import { v7 as uuid } from 'uuid';
@@ -17,6 +17,7 @@ export default App.extend({
   radioRequests: {
     'send': 'send',
     'subscribe': 'subscribe',
+    'subscribe:resources': 'subscribeResources',
     'add': 'add',
     'unsubscribe': 'unsubscribe',
     'trigger': 'triggerMessage',
@@ -26,6 +27,8 @@ export default App.extend({
   initialize() {
     this.resources = new Backbone.Collection();
     this.managedAdds = new WeakMap();
+    this.resourceScopes = new Set();
+    this.listenTo(Radio.channel('workspace'), 'change:workspace', this.onWorkspaceChange);
     this.ws = {};
     this.pendingMessages = [];
     this.reconnectAttempts = 0;
@@ -69,11 +72,11 @@ export default App.extend({
     const data = {
       clientKey: currentUser.clientKey,
       workspace: currentWorkspace.id,
-      resources: this.resources.toJSON(),
+      resources: this._getResourcesForWorkspace(currentWorkspace.id),
       subscriptionVersion: this.subscriptionVersion,
     };
 
-    if (this._hasFilters()) data.filters = this.filters;
+    if (this._hasFilters(currentWorkspace.id)) data.filters = this.filters;
 
     this.send({
       name: 'Subscribe',
@@ -107,12 +110,13 @@ export default App.extend({
     this.ws.send(JSON.stringify(data));
   },
 
-  _hasFilters() {
-    return !isEmpty(this.filters);
+  _hasFilters(workspace) {
+    return this.pageWorkspace === workspace && !isEmpty(this.filters);
   },
 
   _hasSubscription() {
-    return !!this.resources.length || this._hasFilters();
+    const workspace = Radio.request('workspace', 'current')?.id;
+    return !!this._getResourcesForWorkspace(workspace).length || this._hasFilters(workspace);
   },
 
   onOpen() {
@@ -168,6 +172,28 @@ export default App.extend({
   onStop() {
     this.stopHeartbeat();
     this.stopReconnect();
+  },
+
+  onBeforeDestroy() {
+    for (const scope of this.resourceScopes) scope.dispose();
+  },
+
+  onWorkspaceChange(workspace) {
+    if (this.pageWorkspace !== workspace.id) {
+      this.pageWorkspace = workspace.id;
+      this.filters = undefined;
+      this.resources.reset();
+    }
+
+    let changed = false;
+
+    for (const scope of this.resourceScopes) {
+      if (scope.workspace === workspace.id) continue;
+      scope.dispose();
+      changed = true;
+    }
+
+    if (changed) this._subscribe();
   },
 
   triggerMessage(data, model) {
@@ -251,13 +277,61 @@ export default App.extend({
     return map(resources, ({ id, type }) => ({ id, type }));
   },
 
+  _getResourcesForWorkspace(workspace) {
+    const resources = this.pageWorkspace === workspace ? this.resources.toJSON() : [];
+
+    for (const scope of this.resourceScopes) {
+      if (scope.workspace === workspace) resources.push(...scope.resources);
+    }
+
+    return uniq(resources, ({ id, type }) => JSON.stringify([type, id]));
+  },
+
+  subscribeResources(owner, resources) {
+    const workspace = Radio.request('workspace', 'current').id;
+    const scopedResources = this._getResources(resources);
+
+    // Acquire only after app start or View attachment. A detach ends this
+    // subscription even if an owner keeps the View alive for later reuse.
+    const endEvents = ['stop', 'before:detach', 'before:destroy'];
+    const scope = {
+      workspace,
+      resources: scopedResources,
+      dispose: () => {
+        this.resourceScopes.delete(scope);
+        endEvents.forEach(event => this.stopListening(owner, event, release));
+      },
+    };
+    const release = () => {
+      if (!this.resourceScopes.has(scope)) return;
+      const previous = this._getResourcesForWorkspace(workspace);
+      scope.dispose();
+      if (Radio.request('workspace', 'current')?.id !== workspace) return;
+      if (!isEqual(previous, this._getResourcesForWorkspace(workspace))) this._subscribe();
+    };
+
+    const previous = this._getResourcesForWorkspace(workspace);
+    this.resourceScopes.add(scope);
+    endEvents.forEach(event => this.listenTo(owner, event, release));
+    if (!isEqual(previous, this._getResourcesForWorkspace(workspace))) this._subscribe();
+
+    return release;
+  },
+
   subscribe(resources, { filters } = {}) {
+    this.pageWorkspace = Radio.request('workspace', 'current').id;
     this.filters = filters;
     this.resources.reset(this._getResources(resources));
     this._subscribe();
   },
 
   add(resources) {
+    const workspace = Radio.request('workspace', 'current').id;
+    if (this.pageWorkspace !== workspace) {
+      this.pageWorkspace = workspace;
+      this.filters = undefined;
+      this.resources.reset();
+    }
     this.resources.add(this._getResources(resources));
     this._subscribe();
   },

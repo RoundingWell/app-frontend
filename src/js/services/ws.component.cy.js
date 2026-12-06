@@ -1,5 +1,5 @@
 import Backbone from 'backbone';
-import { Radio } from 'marionette';
+import { Radio, Region, View } from 'marionette';
 import { testScope } from '@mnjs/test/cypress';
 import { version } from 'uuid';
 
@@ -57,11 +57,13 @@ Cypress.Commands.add('startService', () => {
 
 context('WS Service', function() {
   let scope;
+  let workspaceId;
 
   beforeEach(function() {
     scope = testScope();
     scope.reply(Radio, 'bootstrap', 'currentUser', { clientKey });
-    scope.reply(Radio, 'workspace', 'current', { id: workspace });
+    workspaceId = workspace;
+    scope.reply(Radio, 'workspace', 'current', () => ({ id: workspaceId }));
     scope.reply(Radio, 'auth', 'getToken', () => 'Bearer token');
 
     let tokenId = 0;
@@ -508,6 +510,143 @@ context('WS Service', function() {
       })
       .get('@wsHandleMessage')
       .should('have.been.calledOnceWithExactly', testData([notifications[0], notifications[1]]));
+  });
+
+  specify('keeps page filters and shared resources while Apps acquire and release their own subscriptions', function() {
+    const channel = Radio.channel('ws');
+    const pagePatient = { type: 'patients', id: 'page' };
+    const nextPatient = { type: 'patients', id: 'next-page' };
+    const shared = { type: 'interactions', id: 'shared' };
+    const sameId = { type: 'flows', id: shared.id };
+    const filters = { actions: { status: ['active'] } };
+    const first = scope.own(new App());
+    const second = scope.own(new App());
+    let releaseFirst;
+    let releaseSecond;
+
+    function expectSubscription(resources, expectedFilters) {
+      cy.get('@wsHandleMessage').should(messages => {
+        const subscriptions = messages.args.map(([message]) => message)
+          .filter(message => message.name === 'Subscribe');
+
+        expect(subscriptions.at(-1)?.data).to.deep.equal({
+          clientKey,
+          workspace,
+          resources,
+          subscriptionVersion: service.subscriptionVersion,
+          ...(expectedFilters && { filters: expectedFilters }),
+        });
+      });
+    }
+
+    cy.startService().then(async() => {
+      await first.start();
+      await second.start();
+      channel.request('subscribe', pagePatient, { filters });
+      releaseFirst = channel.request('subscribe:resources', first, [pagePatient, shared, sameId]);
+      releaseSecond = channel.request('subscribe:resources', second, shared);
+    });
+    expectSubscription([pagePatient, shared, sameId], filters);
+
+    cy.then(() => channel.request('subscribe', nextPatient, { filters }));
+    expectSubscription([nextPatient, pagePatient, shared, sameId], filters);
+
+    cy.then(() => first.stop());
+    expectSubscription([nextPatient, shared], filters);
+
+    cy.then(() => {
+      releaseFirst();
+      releaseSecond();
+      releaseSecond();
+    });
+    expectSubscription([nextPatient], filters);
+  });
+
+  specify('releases a retained View when its Region detaches it', function() {
+    const channel = Radio.channel('ws');
+    const resource = { type: 'interactions', id: 'preview' };
+
+    cy.startService().then(() => {
+      const el = document.createElement('div');
+      document.body.append(el);
+      scope.defer(() => el.remove());
+      const region = scope.own(new Region({ el }));
+      const view = scope.own(new View({ template: false }));
+      region.show(view);
+      channel.request('subscribe:resources', view, resource);
+
+      cy.get('@wsHandleMessage').should(messages => {
+        expect(messages.lastCall.args[0].data.resources).to.deep.equal([resource]);
+      });
+      cy.then(() => {
+        expect(region.detachView()).to.equal(view);
+        expect(view.isDestroyed()).to.be.false;
+      });
+    });
+
+    cy.get('@wsHandleMessage').should(messages => {
+      expect(messages.lastCall.args[0].data.resources).to.deep.equal([]);
+    });
+  });
+
+  specify('drops old workspace scopes without reviving them on return', function() {
+    const channel = Radio.channel('ws');
+    const app = scope.own(new App());
+    const resource = { type: 'interactions', id: 'old-patient' };
+    let release;
+
+    cy.startService().then(async() => {
+      await app.start();
+      release = channel.request('subscribe:resources', app, resource);
+    });
+    cy.get('@wsHandleMessage').should(messages => {
+      expect(messages.lastCall.args[0].data.resources).to.deep.equal([resource]);
+    }).then(() => {
+      workspaceId = 'another-workspace';
+      Radio.channel('workspace').trigger('change:workspace', { id: workspaceId });
+    });
+
+    cy.get('@wsHandleMessage').should(messages => {
+      const data = messages.lastCall.args[0].data;
+      expect(data.workspace).to.equal('another-workspace');
+      expect(data.resources).to.deep.equal([]);
+    }).then(() => {
+      workspaceId = workspace;
+      Radio.channel('workspace').trigger('change:workspace', { id: workspaceId });
+      release();
+      channel.request('subscribe', []);
+    });
+
+    cy.get('@wsHandleMessage').should(messages => {
+      const data = messages.lastCall.args[0].data;
+      expect(data.workspace).to.equal(workspace);
+      expect(data.resources).to.deep.equal([]);
+    });
+  });
+
+  specify('reconnects when only a lifecycle resource is subscribed', function() {
+    const channel = Radio.channel('ws');
+    const app = scope.own(new App());
+    const resource = { type: 'interactions', id: 'preview' };
+
+    cy.startService().then(async() => {
+      await app.start();
+      channel.request('subscribe:resources', app, resource);
+    });
+    cy.get('@wsHandleMessage').should(messages => {
+      expect(messages.lastCall.args[0].data.resources).to.deep.equal([resource]);
+    }).then(() => service.ws.close());
+
+    cy.get('@startService').should('be.calledTwice');
+    cy.get('@websocketsApi.all').should('have.length', 2);
+    cy.get('@wsHandleMessage').should(messages => {
+      const subscriptions = messages.args.map(([message]) => message)
+        .filter(message => message.name === 'Subscribe');
+
+      expect(subscriptions).to.have.length(2);
+      expect(subscriptions[1].data.resources).to.deep.equal([resource]);
+      expect(subscriptions[1].data.subscriptionVersion).not.to.equal(subscriptions[0].data.subscriptionVersion);
+    });
   });
 
   specify('Subscribing with filters and no resources', function() {
