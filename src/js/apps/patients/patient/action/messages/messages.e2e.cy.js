@@ -13,7 +13,7 @@ import { getActivity } from 'support/api/events';
 import { getFile } from 'support/api/files';
 import { getInteraction } from 'support/api/interactions';
 import { getMessage, getMessagePage } from 'support/api/messages';
-import { getPatientField } from 'support/api/patient-fields';
+import { getPatientPhone } from 'support/api/patient-phones';
 import { getProgramAction } from 'support/api/program-actions';
 import { roleAdmin } from 'support/api/roles';
 import { getPatient } from 'support/api/patients';
@@ -112,9 +112,11 @@ context('patient action messages', function() {
     relationships: { patient: getRelationship(testPatient), flow: getRelationship(testFlow) },
   });
 
-  const testMessaging = { status: 'texts_on', phone: '+16155550190', source: 'form' };
-  const optedOut = { status: 'opted_out', phone: '+16155550190', source: 'form' };
-  const textsOff = { status: 'texts_off', phone: '+16155550190', source: 'form' };
+  // The texting-off phone comes first, so the patient is texted at the phone with texting on, not the oldest one.
+  const otherPhone = getPatientPhone({ attributes: { number: '+16155550142', status: 'active', texting: 'off', opt_in: null } });
+  const textsOn = [otherPhone, getPatientPhone({ attributes: { number: '+16155550190' } })];
+  const optedOut = [otherPhone, getPatientPhone({ attributes: { number: '+16155550190', opt_out: '2026-11-05T15:00:00Z', opt_in: null } })];
+  const textsOff = [otherPhone];
 
   const clinician = getClinician({ attributes: { name: 'Jessica Davenport' } });
   const messageProgramAction = getProgramAction({ attributes: { name: 'Message Patient', tags: ['message'] } });
@@ -129,14 +131,14 @@ context('patient action messages', function() {
       .intercept('GET', `/api/program-actions/${ messageProgramAction.id }`, { body: { data: messageProgramAction, included: [] } });
   }
 
-  function routeMessageAction(texts, action = testAction, messaging = testMessaging, interactions = []) {
+  function routeMessageAction(texts, action = testAction, phones = textsOn, interactions = []) {
     cy
       .routesForPatientAction()
-      .routePatientField(fx => {
-        fx.data = getPatientField({ attributes: { name: 'messaging', value: messaging } });
+      .routePatientPhones(fx => {
+        fx.data = phones;
 
         return fx;
-      }, 'messaging')
+      })
       .routePanels(fx => {
         fx.data.push({ id: 'message-patient', type: 'panels', attributes: { slug: 'message-patient', name: 'Message Patient', widgets: ['message-patient'] } });
 
@@ -249,7 +251,7 @@ context('patient action messages', function() {
     });
 
     routeOrganizationMessaging(true);
-    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, testMessaging, [email, call]);
+    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, textsOn, [email, call]);
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -1055,7 +1057,7 @@ context('patient action messages', function() {
     routeMessageAction(texts);
 
     cy
-      .intercept('GET', '/api/patients/*/fields/messaging', { forceNetworkError: true })
+      .intercept('GET', '/api/patients/*/phones', { forceNetworkError: true })
       .as('routePhonesError');
 
     cy
@@ -1542,7 +1544,7 @@ context('patient action messages', function() {
     }
 
     routeOrganizationMessaging(true);
-    routeMessageAction(texts, testAction, testMessaging, rows);
+    routeMessageAction(texts, testAction, textsOn, rows);
 
     cy
       .routePatientInteractions(fx => {
@@ -2172,7 +2174,7 @@ context('patient action messages', function() {
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
 
-    routeMessageAction([], testAction, null, [call]);
+    routeMessageAction([], testAction, [], [call]);
 
     cy
       .reload()
@@ -2292,7 +2294,7 @@ context('patient action messages', function() {
       relationships: { action: getRelationship(regularAction), flow: getRelationship(), message: getRelationship(linkedMessage) },
     });
 
-    routeMessageAction([], regularAction, testMessaging, [regularText, linkedText]);
+    routeMessageAction([], regularAction, textsOn, [regularText, linkedText]);
 
     cy
       .routePatientInteractions(fx => {
@@ -2385,9 +2387,9 @@ context('patient action messages', function() {
     routeMessageAction([]);
 
     cy
-      .intercept('GET', '/api/patients/*/fields/messaging', req => {
+      .intercept('GET', '/api/patients/*/phones', req => {
         return field.then(() => {
-          req.reply({ body: { data: getPatientField({ attributes: { name: 'messaging', value: testMessaging } }), included: [] } });
+          req.reply({ body: { data: textsOn, included: [] } });
         });
       })
       .routePatientActions(fx => {
@@ -2681,9 +2683,8 @@ context('patient action messages', function() {
 
     cy
       .get('.message-patient__opt-in')
-      .should('contain', '(615) 555-0190')
-      .and('contain', 'Texts Off')
-      .find('.message-patient__opted-out')
+      .should('contain', 'Texts Off')
+      .find('.message-patient__phone')
       .should('not.exist');
 
     cy
@@ -2691,7 +2692,7 @@ context('patient action messages', function() {
       .find('.js-message-patient')
       .should('be.disabled');
 
-    routeMessageAction([], testAction, null);
+    routeMessageAction([], testAction, []);
 
     cy
       .routePatientActions(fx => {
@@ -2824,7 +2825,7 @@ context('patient action messages', function() {
       .should('not.exist');
 
     cy
-      .intercept('GET', '/api/patients/*/fields/messaging', { forceNetworkError: true })
+      .intercept('GET', '/api/patients/*/phones', { forceNetworkError: true })
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
       .wait('@routeAction');
 

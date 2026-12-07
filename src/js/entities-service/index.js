@@ -30,6 +30,8 @@ import './panels';
 
 import './patient-fields';
 
+import './patient-phones';
+
 import './patients';
 
 import './patient-search-results';

@@ -36,6 +36,7 @@ import './api/form-definition';
 import './api/form-fields';
 import './api/form-responses';
 import './api/patient-fields';
+import './api/patient-phones';
 import './api/patients';
 import './api/program-actions';
 import './api/program-flows';

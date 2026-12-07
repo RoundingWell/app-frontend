@@ -18,10 +18,7 @@ export default App.extend({
     const canAddWork = Radio.request('bootstrap', 'currentUser').can('work:own');
 
     return Promise.all([
-      Radio.request('entities', 'fetch:patientFields:model', {
-        _patient: patient.getResource(),
-        name: 'messaging',
-      }, { signal }),
+      Radio.request('entities', 'fetch:patientPhones:collection', patient.id, { signal }),
       Radio.request('entities', 'fetch:actions:collection:byPatient', {
         patientId: patient.id,
         filter: { states },
@@ -33,13 +30,13 @@ export default App.extend({
         }),
     ]);
   },
-  onStart(app, { patient }, [messaging, actions, programAction]) {
+  onStart(app, { patient }, [phones, actions, programAction]) {
     this.patient = patient;
     this.programAction = programAction;
     this.actions = Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages()));
 
     this.showView(new MessagePatientView({
-      messaging: messaging.get('value'),
+      messaging: phones.getTexting(),
       collection: this.actions,
       patientId: patient.id,
       canMessagePatient: !!programAction,
