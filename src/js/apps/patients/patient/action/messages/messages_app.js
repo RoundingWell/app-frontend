@@ -29,12 +29,9 @@ export default App.extend({
       limit: 25,
     };
 
-    const composerRequest = Radio.request('settings', 'messaging:enabled') && Radio.request('entities', 'fetch:patientFields:model', {
-      _patient: patient.getResource(),
-      name: 'messaging',
-    }, { signal })
-      .then(messaging => {
-        const { status, phone } = messaging.get('value') || {};
+    const composerRequest = Radio.request('settings', 'messaging:enabled') && Radio.request('entities', 'fetch:patientPhones:collection', patient.id, { signal })
+      .then(phones => {
+        const { status, phone } = phones.getTexting();
 
         return { status, phone: status === 'texts_on' ? phone : undefined };
       }, error => {

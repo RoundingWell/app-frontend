@@ -62,9 +62,9 @@ const MessagePatientView = View.extend({
   template: hbs`
     <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.texting }}</div>
     <div class="message-patient__opt-in">
-      {{~#if phone}}
+      {{~#if status}}
         {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else if isTextsOn}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOn }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOff }}</span>{{/if}}
-        <span class="message-patient__phone">{{formatPhoneNumber phone}}</span>
+        {{#if phone}}<span class="message-patient__phone">{{formatPhoneNumber phone}}</span>{{/if}}
       {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noTextingNumber }}{{/if~}}
     </div>
     <div data-actions-region></div>
@@ -78,10 +78,11 @@ const MessagePatientView = View.extend({
     'update': 'showActions',
   },
   templateContext() {
-    const { phone, status } = this.getOption('messaging') || {};
+    const { phone, status } = this.getOption('messaging');
 
     return {
       phone,
+      status,
       isOptedOut: status === 'opted_out',
       isTextsOn: status === 'texts_on',
       canMessagePatient: this.getOption('canMessagePatient'),
