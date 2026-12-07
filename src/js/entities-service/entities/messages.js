@@ -11,7 +11,7 @@ const WRITABLE_ATTRIBUTES = [
 ];
 
 export function compareMessages(left, right) {
-  const diff = dayjs(left.get('sort_at')).diff(right.get('sort_at'));
+  const diff = dayjs(left.getTimestamp()).diff(right.getTimestamp());
   if (diff) return diff;
   if (left.isNew() !== right.isNew()) return left.isNew() ? -1 : 1;
 
@@ -38,6 +38,10 @@ const _Model = BaseModel.extend({
     if (!this.isNew()) return '/api/messages';
 
     return `/api/actions/${ this.get('_action').id }/messages`;
+  },
+  // A text with a send time shows at it, a failed scheduled text too; any other text shows at its creation time.
+  getTimestamp() {
+    return this.get('send_at') || this.get('created_at');
   },
   getAuthor() {
     return this.getRelationship('_author');

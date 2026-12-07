@@ -1,6 +1,6 @@
 import { Radio, View } from 'marionette';
 
-import { getMessageFailure, getMessageSender, getSendStatus, isAutoReply } from './message-display';
+import { getMessageFailure, getMessageSender, getSendStatus, isAutoReply, isScheduled } from './message-display';
 
 import MessageCardTemplate from './message-card.hbs';
 
@@ -22,11 +22,11 @@ const MessageCardView = View.extend({
 
     return {
       senderName: getMessageSender(this.model, this.getOption('patient')),
-      isScheduled: this.model.get('status') === 'scheduled',
+      isScheduled: isScheduled(this.model),
       isAutoReply: isAutoReply(this.model),
       sendStatus: getSendStatus(this.model),
       deliveryFailure: this.getOption('deliveryFailure') || getMessageFailure(this.model),
-      timestamp: this.model.get('sort_at'),
+      timestamp: this.model.getTimestamp(),
       // Same rule as long call notes on the Interactions page (FE-241).
       collapsible: body?.length > 900,
       expanded: this.isExpanded,
@@ -59,7 +59,7 @@ const MessageCardView = View.extend({
     this.el.classList.toggle('messaging-card--continues', continues);
   },
   onRender() {
-    this.el.classList.toggle('messaging-card--scheduled', this.model.get('status') === 'scheduled');
+    this.el.classList.toggle('messaging-card--scheduled', isScheduled(this.model));
     this.el.classList.toggle('messaging-card--auto-reply', isAutoReply(this.model));
   },
   // The fade-in runs once; later renders must not replay it.

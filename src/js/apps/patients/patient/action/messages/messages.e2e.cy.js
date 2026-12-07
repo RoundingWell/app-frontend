@@ -61,16 +61,18 @@ function isNewestMessagesRequest(req) {
   return isMessagesRequest(req) && !query.has('page[before]') && !query.has('page[after]') && !query.has('page[at]');
 }
 
-function getText({ direction = 'outbound', sortAt = '2026-11-10T15:00:00Z', status = direction === 'inbound' ? 'received' : 'sent', body = 'Text', failureReason = null, action, author }) {
+function getText({ direction = 'outbound', time = '2026-11-10T15:00:00Z', status = direction === 'inbound' ? 'received' : 'sent', body = 'Text', action, author }) {
   return getMessage({
     attributes: {
       direction,
       status,
       body,
       phone: '+16155550190',
-      failure_reason: failureReason,
-      send_at: status === 'scheduled' ? sortAt : null,
-      sort_at: sortAt,
+      created_at: time,
+      send_at: null,
+      failed_at: null,
+      ...(status === 'scheduled' && { phone: null, send_at: time }),
+      ...(status === 'failed' && { failed_at: time }),
     },
     relationships: {
       action: getRelationship(action),
@@ -79,12 +81,19 @@ function getText({ direction = 'outbound', sortAt = '2026-11-10T15:00:00Z', stat
   });
 }
 
-function getSavedText(data, attributes, action) {
+// A text sent now is scheduled for now; the server sends it after it responds.
+function getSavedText(data, action) {
+  const now = dayjs().format();
+
   return getMessage({
     id: data.id,
-    attributes: { ...data.attributes, direction: 'outbound', ...attributes },
+    attributes: { ...data.attributes, direction: 'outbound', phone: null, created_at: now, send_at: now },
     relationships: { action: getRelationship(action), author: getRelationship(getCurrentClinician()) },
   });
+}
+
+function markSent(text) {
+  _.extend(text.attributes, { status: 'sent', phone: '+16155550190', created_at: dayjs().format(), send_at: null });
 }
 
 context('patient action messages', function() {
@@ -207,34 +216,29 @@ context('patient action messages', function() {
   }
 
   specify('message history', function() {
-    const inbound = getText({ direction: 'inbound', sortAt: getDayTs(1, 9), body: 'Can someone call me about my foot?', action: testAction });
-    const todayText = getText({ sortAt: getDayTs(0, 0, 1), body: 'Sent first thing today.', action: testAction });
-    const outbound = getText({ sortAt: getDayTs(1, 9, 30), body: 'A nurse will call you today.', action: testAction, author: clinician });
-    const followUp = getText({ sortAt: getDayTs(1, 9, 45), body: 'Around noon.', action: testAction, author: clinician });
-    const fromOrganization = getText({ sortAt: getDayTs(1, 10), body: 'Reply STOP to opt out.', action: testAction });
-    const autoReply = getText({ sortAt: getDayTs(1, 10, 1), status: 'failed', failureReason: { code: 'RECIPIENT_NOT_REACHABLE' }, body: 'We see your message.', action: testAction });
+    const inbound = getText({ direction: 'inbound', time: getDayTs(1, 9), body: 'Can someone call me about my foot?', action: testAction });
+    const todayText = getText({ time: getDayTs(0, 0, 1), body: 'Sent first thing today.', action: testAction });
+    const outbound = getText({ time: getDayTs(1, 9, 30), body: 'A nurse will call you today.', action: testAction, author: clinician });
+    const followUp = getText({ time: getDayTs(1, 9, 45), body: 'Around noon.', action: testAction, author: clinician });
+    const fromOrganization = getText({ time: getDayTs(1, 10), body: 'Reply STOP to opt out.', action: testAction });
+    const autoReply = getText({ time: getDayTs(1, 10, 1), status: 'failed', body: 'We see your message.', action: testAction });
     autoReply.attributes.reason = 'auto_reply';
-    const organization = getText({ sortAt: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
-    const failures = [
-      ['texts_off', 'Texting for this patient is turned off.'],
-      ['opted_out', 'Patient opted out of texts.'],
-      ['RECIPIENT_NOT_REACHABLE', 'This number can\'t receive texts.'],
-      ['UNKNOWN_ERROR', ''],
-    ];
-    const undelivered = _.map(failures, ([code], index) => getText({
-      sortAt: getDayTs(9, 11, index),
-      status: 'failed',
-      failureReason: { code },
-      body: `Undelivered ${ code }`,
-      action: otherAction,
-    }));
-    const inFlow = getText({ sortAt: getDayTs(8, 9), body: 'Welcome home!', action: flowAction });
-    const actionless = getText({ sortAt: getDayTs(6, 9), body: 'Sent from Interactions' });
+    const organization = getText({ time: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
+    // A failed text stays on the day it was sent, or the day it was scheduled for.
+    const undelivered = getText({ time: getDayTs(9, 11), status: 'failed', body: 'Undelivered text', action: otherAction });
+    undelivered.attributes.failed_at = getDayTs(5, 9);
+    const notSent = getText({ time: getDayTs(3, 9), status: 'scheduled', body: 'Scheduled text not sent', action: testAction });
+    _.extend(notSent.attributes, { status: 'failed', created_at: getDayTs(4, 9) });
+    const inFlow = getText({ time: getDayTs(8, 9), body: 'Welcome home!', action: flowAction });
+    const actionless = getText({ time: getDayTs(6, 9), body: 'Sent from Interactions' });
     const longMessage = `Long text start. ${ _.times(60, () => 'Please remember to take your medication.').join(' ') } Long text end.`;
-    const long = getText({ sortAt: getDayTs(9, 9, 30), body: longMessage, action: testAction });
-    const scheduled = getText({ status: 'scheduled', sortAt: '2099-11-20T15:00:00Z', body: 'Monthly check-in', action: testAction });
-    const otherScheduled = getText({ status: 'scheduled', sortAt: '2099-11-21T15:00:00Z', body: 'Reminder for another action', action: otherAction });
-    const draft = getText({ status: 'drafted', sortAt: getDayTs(0, 0, 2), body: 'Unsent draft' });
+    const long = getText({ time: getDayTs(9, 9, 30), body: longMessage, action: testAction });
+    const scheduled = getText({ status: 'scheduled', time: '2099-11-20T15:00:00Z', body: 'Monthly check-in', action: testAction });
+    scheduled.attributes.created_at = getDayTs(2, 9);
+    // Due but not sent yet, such as a text sent now before a reload; it shows on every action.
+    const due = getText({ status: 'scheduled', time: getDayTs(0, 0, 3), body: 'Due for another action', action: otherAction });
+    const otherScheduled = getText({ status: 'scheduled', time: '2099-11-21T15:00:00Z', body: 'Reminder for another action', action: otherAction });
+    const draft = getText({ status: 'drafted', time: getDayTs(0, 0, 2), body: 'Unsent draft' });
     const email = getInteraction({
       attributes: { channel: 'email', direction: 'outbound', occurred_at: getDayTs(1, 10, 30), expected_at: null, metadata: { note: 'Emailed discharge papers' } },
       relationships: { action: getRelationship(testAction), flow: getRelationship() },
@@ -245,7 +249,7 @@ context('patient action messages', function() {
     });
 
     routeOrganizationMessaging(true);
-    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, ...undelivered, inFlow, actionless, scheduled, otherScheduled, draft], testAction, testMessaging, [email, call]);
+    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, testMessaging, [email, call]);
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -264,7 +268,7 @@ context('patient action messages', function() {
       .and('not.contain', 'Unsent draft')
       .and('not.contain', 'Emailed discharge papers')
       .find('.messaging-card')
-      .should('have.length', 15);
+      .should('have.length', 14);
 
     cy
       .get('.patient-action__title')
@@ -284,13 +288,13 @@ context('patient action messages', function() {
       .should('contain', 'Messages')
       .and('contain', 'All messages with Omar Porter')
       .find('.messaging-history__header-date .js-date-label')
-      .should('have.text', getDateLabel(organization.attributes.sort_at));
+      .should('have.text', getDateLabel(organization.attributes.created_at));
 
     cy
       .get('.messaging-history__header')
       .then($header => {
         cy
-          .contains('.messaging-history__day', getDateLabel(actionless.attributes.sort_at))
+          .contains('.messaging-history__day', getDateLabel(actionless.attributes.created_at))
           .scrollIntoView({ offset: { top: -($header.outerHeight() + Cypress.$('.patient-action__header').outerHeight()) } });
       });
 
@@ -301,23 +305,24 @@ context('patient action messages', function() {
         expect($header[0].getBoundingClientRect().top).to.be.closeTo(actionHeader.bottom, 1);
       })
       .find('.messaging-history__header-date .js-date-label')
-      .should('have.text', getDateLabel(actionless.attributes.sort_at));
+      .should('have.text', getDateLabel(actionless.attributes.created_at));
 
     cy
       .get('.messaging-history__date')
       .should($dates => {
         expect(_.map($dates, date => date.textContent.trim())).to.deep.equal(_.map([
-          organization.attributes.sort_at,
-          inFlow.attributes.sort_at,
-          actionless.attributes.sort_at,
-          inbound.attributes.sort_at,
-          todayText.attributes.sort_at,
-          scheduled.attributes.sort_at,
+          organization.attributes.created_at,
+          inFlow.attributes.created_at,
+          actionless.attributes.created_at,
+          notSent.attributes.send_at,
+          inbound.attributes.created_at,
+          todayText.attributes.created_at,
+          scheduled.attributes.send_at,
         ], getDateLabel));
       });
 
     cy
-      .contains('.messaging-history__day', getDateLabel(inbound.attributes.sort_at))
+      .contains('.messaging-history__day', getDateLabel(inbound.attributes.created_at))
       .find('.messaging-card')
       .should('have.length', 5);
 
@@ -352,7 +357,7 @@ context('patient action messages', function() {
     cy
       .contains('.messaging-card', 'We see your message.')
       .find('.messaging-card__error')
-      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+      .should('have.text', 'Not delivered to (615) 555-0190.');
 
     cy
       .contains('.messaging-card', 'Around noon.')
@@ -365,7 +370,7 @@ context('patient action messages', function() {
       .and('not.have.class', 'messaging-card--continues');
 
     cy
-      .contains('.messaging-card', 'Undelivered RECIPIENT_NOT_REACHABLE')
+      .contains('.messaging-card', 'Undelivered text')
       .should('not.have.class', 'messaging-card--continuation');
 
     cy
@@ -389,13 +394,26 @@ context('patient action messages', function() {
       .find('.js-work .messaging-card__link-text')
       .should('have.text', 'Message Nov 1');
 
-    for (const [code, reason] of failures) {
-      cy
-        .contains('.messaging-card', `Undelivered ${ code }`)
-        .should('contain', 'Not delivered')
-        .find('.messaging-card__error')
-        .should('have.text', `Not delivered to (615) 555-0190.${ reason && ` ${ reason }` }`);
-    }
+    cy
+      .contains('.messaging-history__day', getDateLabel(undelivered.attributes.created_at))
+      .contains('.messaging-card', 'Undelivered text')
+      .should('contain', 'Not delivered')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190.');
+
+    cy
+      .contains('.messaging-history__day', getDateLabel(notSent.attributes.send_at))
+      .contains('.messaging-card', 'Scheduled text not sent')
+      .should('contain', 'Not delivered')
+      .and('not.contain', 'Message could not be sent.')
+      .and('not.have.class', 'messaging-card--scheduled');
+
+    cy
+      .contains('.messaging-history__day', getDateLabel(due.attributes.send_at))
+      .contains('.messaging-card', 'Due for another action')
+      .should('contain', 'Sending…')
+      .and('not.contain', 'Scheduled')
+      .and('not.have.class', 'messaging-card--scheduled');
 
     cy
       .contains('.messaging-card', 'A nurse will call you today.')
@@ -492,7 +510,7 @@ context('patient action messages', function() {
 
   specify('send a message', function() {
     // Midnight today, so a text sent now always sorts after it.
-    const text = getText({ sortAt: getDayTs(0, 0), body: 'See you soon.', action: testAction, author: getCurrentClinician() });
+    const text = getText({ time: getDayTs(0, 0), body: 'See you soon.', action: testAction, author: getCurrentClinician() });
     const texts = [text];
     let sendFails = true;
     let releaseSend;
@@ -513,7 +531,7 @@ context('patient action messages', function() {
           });
         }
 
-        const saved = getSavedText(req.body.data, { sort_at: dayjs().format() }, testAction);
+        const saved = getSavedText(req.body.data, testAction);
         texts.push(saved);
         req.reply({ statusCode: 201, body: { data: saved } });
       })
@@ -600,7 +618,7 @@ context('patient action messages', function() {
       .then(({ data }) => {
         expect(data.id).to.be.a('string');
         expect(data.type).to.equal('messages');
-        expect(data.attributes).to.deep.equal({ body: 'Can you come in Tuesday?', status: 'queued' });
+        expect(data.attributes).to.deep.equal({ body: 'Can you come in Tuesday?', status: 'scheduled' });
         expect(data.relationships).to.be.undefined;
       });
 
@@ -632,14 +650,21 @@ context('patient action messages', function() {
       .find('.js-send')
       .click();
 
+    // Sent now, the text stays scheduled on the server until it is sent.
     cy
       .wait('@routePostMessage');
 
     cy
+      .get('@routePatientMessages.all')
+      .should('have.length', 2);
+
+    cy
       .contains('.messaging-card', 'Tuesday at 2 works.')
       .should('contain', 'Sending…')
+      .and('not.contain', 'Scheduled')
+      .and('not.have.class', 'messaging-card--scheduled')
       .then(() => {
-        _.last(texts).attributes.status = 'sent';
+        markSent(_.last(texts));
       });
 
     sendTextWs('StateChanged', () => _.last(texts));
@@ -766,7 +791,7 @@ context('patient action messages', function() {
             return;
           }
 
-          const saved = getSavedText(req.body.data, { sort_at: dayjs().format() }, testAction);
+          const saved = getSavedText(req.body.data, testAction);
           texts.push(saved);
           req.reply({ statusCode: 201, body: { data: saved } });
         });
@@ -970,7 +995,7 @@ context('patient action messages', function() {
   });
 
   specify('expanding the form hides messages', function() {
-    const text = getText({ sortAt: getDayTs(1, 9), body: 'See you soon.', action: testAction });
+    const text = getText({ time: getDayTs(1, 9), body: 'See you soon.', action: testAction });
     const formAction = getAction({
       attributes: { name: 'Message with form', tags: ['message'] },
       relationships: { patient: getRelationship(testPatient), state: getRelationship(stateTodo), flow: getRelationship(), form: getRelationship(testForm) },
@@ -1020,7 +1045,7 @@ context('patient action messages', function() {
 
   specify('earlier messages', function() {
     const texts = _.times(30, index => getText({
-      sortAt: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
+      time: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
       body: `Text ${ index + 1 }`,
       action: testAction,
     }));
@@ -1106,7 +1131,8 @@ context('patient action messages', function() {
       .should('be.visible')
       .and('have.text', 'Beginning of messages with Omar Porter')
       .then(() => {
-        texts.push(..._.times(25, index => getText({ status: 'drafted', sortAt: `2026-12-01T15:${ String(index).padStart(2, '0') }:00Z`, body: `Draft ${ index + 1 }` })));
+        // The viewer's draft is listed first, but not shown.
+        texts.push(getText({ status: 'drafted', time: '2026-12-01T15:00:00Z', body: 'Draft 1' }));
       });
 
     cy
@@ -1119,7 +1145,7 @@ context('patient action messages', function() {
     cy
       .wait('@routeRefresh')
       .then(() => {
-        texts.push(getText({ sortAt: '2026-12-02T15:00:00Z', body: 'After the drafts', action: testAction }));
+        texts.push(getText({ time: '2026-12-02T15:00:00Z', body: 'After the drafts', action: testAction }));
       });
 
     // A second refresh shows its text only after the first one has been applied.
@@ -1139,7 +1165,7 @@ context('patient action messages', function() {
 
   specify('jumping to a date', function() {
     const texts = _.times(30, index => getText({
-      sortAt: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
+      time: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
       body: `Text ${ index + 1 }`,
       action: testAction,
     }));
@@ -1164,7 +1190,7 @@ context('patient action messages', function() {
         return olderMessages;
       })
       .intercept('POST', `/api/actions/${ testAction.id }/messages`, req => {
-        const saved = getSavedText(req.body.data, { status: 'queued', sort_at: dayjs().format() }, testAction);
+        const saved = getSavedText(req.body.data, testAction);
         texts.push(saved);
         req.reply({ statusCode: 201, body: { data: saved } });
       })
@@ -1255,7 +1281,7 @@ context('patient action messages', function() {
       .contains('.messaging-card', 'Sent while jumping')
       .should('contain', 'Sending…')
       .then(() => {
-        _.last(texts).attributes.status = 'sent';
+        markSent(_.last(texts));
       });
 
     sendTextWs('StateChanged', () => _.last(texts));
@@ -1265,7 +1291,7 @@ context('patient action messages', function() {
       .should('not.contain', 'Sending…');
 
     cy
-      .contains('.messaging-history__day', getDateLabel(texts[0].attributes.sort_at))
+      .contains('.messaging-history__day', getDateLabel(texts[0].attributes.created_at))
       .should($day => {
         const header = $day.closest('.messaging-history').find('.messaging-history__header')[0];
         expect($day[0].getBoundingClientRect().top).to.be.closeTo(header.getBoundingClientRect().bottom, 1);
@@ -1273,7 +1299,7 @@ context('patient action messages', function() {
 
     cy
       .get('.messaging-history__header-date .js-date-label')
-      .should('have.text', getDateLabel(texts[0].attributes.sort_at));
+      .should('have.text', getDateLabel(texts[0].attributes.created_at));
 
     // Cypress's scroll before the click changes the current day, which rerenders the button and closes its menu.
     cy
@@ -1290,7 +1316,7 @@ context('patient action messages', function() {
       .click();
 
     cy
-      .contains('.messaging-history__day', getDateLabel(texts[19].attributes.sort_at))
+      .contains('.messaging-history__day', getDateLabel(texts[19].attributes.created_at))
       .should($day => {
         const header = $day.closest('.messaging-history').find('.messaging-history__header')[0];
         expect($day[0].getBoundingClientRect().top).to.be.closeTo(header.getBoundingClientRect().bottom, 1);
@@ -1298,11 +1324,66 @@ context('patient action messages', function() {
 
     cy
       .get('.messaging-history__header-date .js-date-label')
-      .should('have.text', getDateLabel(texts[19].attributes.sort_at));
+      .should('have.text', getDateLabel(texts[19].attributes.created_at));
 
     cy
       .get('@routeOlderMessages.all')
       .should('have.length', 2);
+  });
+
+  specify('jumping to a date after a failed scheduled text', function() {
+    const texts = _.times(30, index => getText({
+      time: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
+      body: `Text ${ index + 1 }`,
+      action: testAction,
+    }));
+    // The server lists it with the newest texts, but it shows before all of them.
+    const failed = getText({ status: 'scheduled', time: '2026-10-15T15:00:00Z', body: 'Failed before sending', action: testAction });
+    failed.attributes.status = 'failed';
+    texts.push(failed);
+
+    routeOrganizationMessaging(true);
+    routeMessageAction(texts);
+
+    cy
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-history .messaging-card')
+      .should('have.length', 25)
+      .first()
+      .should('contain', 'Failed before sending');
+
+    // The calendar opens on the month shown in the header.
+    cy
+      .contains('.messaging-card', 'Text 30')
+      .scrollIntoView();
+
+    cy
+      .get('.messaging-history__header-date .js-date-label')
+      .should('have.text', getDateLabel(texts[29].attributes.created_at));
+
+    cy
+      .get('.messaging-history__header-date .js-date-button')
+      .click({ scrollBehavior: false });
+
+    cy
+      .contains('.js-picklist-item', 'Jump to a specific date')
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal .datepicker__days a')
+      .contains(/^3$/)
+      .click();
+
+    cy
+      .contains('.messaging-history__day', getDateLabel(texts[2].attributes.created_at))
+      .should('contain', 'Text 3');
+
+    cy
+      .get('.messaging-history__header-date .js-date-label')
+      .should('have.text', getDateLabel(texts[2].attributes.created_at));
   });
 
   specify('opening a section from the flow page', function() {
@@ -1317,7 +1398,7 @@ context('patient action messages', function() {
         comments: getRelationship([getComment()]),
       },
     });
-    const texts = _.times(30, index => getText({ sortAt: getDayTs(30 - index, 9), body: `Text ${ index + 1 }`, action: sectionAction }));
+    const texts = _.times(30, index => getText({ time: getDayTs(30 - index, 9), body: `Text ${ index + 1 }`, action: sectionAction }));
     let releaseMessages;
 
     function releaseHeldMessages() {
@@ -1419,18 +1500,21 @@ context('patient action messages', function() {
   });
 
   specify('opening a text from Interactions', function() {
-    const texts = _.times(40, index => getText({ sortAt: getDayTs(40 - index, 9), body: `Text ${ index + 1 }`, action: testAction }));
+    const texts = _.times(40, index => getText({ time: getDayTs(40 - index, 9), body: `Text ${ index + 1 }`, action: testAction }));
     const oldText = texts[2];
+    const nearText = texts[11];
     const recentText = texts[38];
-    const groupedText = getText({ sortAt: getDayTs(2, 9, 1), body: 'Grouped follow-up', action: testAction });
-    const replyText = getText({ direction: 'inbound', sortAt: getDayTs(2, 9, 2), body: 'Same-day reply' });
-    const deletedText = getText({ sortAt: getDayTs(20, 10), body: 'Deleted text', action: testAction });
-    const linked = [oldText, recentText, deletedText];
+    const groupedText = getText({ time: getDayTs(2, 9, 1), body: 'Grouped follow-up', action: testAction });
+    const replyText = getText({ direction: 'inbound', time: getDayTs(2, 9, 2), body: 'Same-day reply' });
+    const deletedText = getText({ time: getDayTs(20, 10), body: 'Deleted text', action: testAction });
+    const linked = [oldText, nearText, recentText, deletedText];
     const rows = _.map(linked, text => getInteraction({
-      attributes: { channel: 'message', direction: 'outbound', occurred_at: text.attributes.sort_at, expected_at: null, metadata: { message_id: text.id } },
+      attributes: { channel: 'message', direction: 'outbound', occurred_at: text.attributes.created_at, expected_at: null, metadata: { message_id: text.id } },
       relationships: { action: getRelationship(testAction), flow: getRelationship(), message: getRelationship(text) },
     }));
     let olderFails = false;
+    let olderRequests = 0;
+    const messageQueries = [];
 
     texts.splice(39, 0, groupedText, replyText);
 
@@ -1468,7 +1552,9 @@ context('patient action messages', function() {
         return fx;
       })
       .intercept('GET', '/api/patients/*/messages*', req => {
+        messageQueries.push(decodeURIComponent(new URL(req.url).search));
         if (!isOlderMessagesRequest(req)) return;
+        olderRequests += 1;
         req.alias = 'routeOlderMessages';
         if (olderFails) req.reply({ forceNetworkError: true });
       });
@@ -1477,9 +1563,43 @@ context('patient action messages', function() {
       .visit(`/patient/${ testPatient.id }/interactions`)
       .wait('@routePatientInteractions');
 
+    // The page around Text 12 reaches the newest texts, so no older page is needed.
+    openFromInteractions('Text 12');
+
+    cy
+      .get('.messaging-history')
+      .should(() => {
+        expect(messageQueries).to.include(`?include=action,author&page[at]=${ nearText.id }&page[limit]=25`);
+      });
+
+    assertSelected('Text 12');
+
+    cy
+      .contains('.messaging-history .messaging-card__body', /^Text 1$/)
+      .should(() => {
+        expect(olderRequests).to.equal(0);
+      });
+
+    cy
+      .go('back')
+      .wait('@routePatientInteractions');
+
+    // The page around Text 3 is older than the newest texts; an older page fills the gap.
     openFromInteractions('Text 3');
 
+    cy
+      .get('.messaging-history')
+      .should(() => {
+        expect(messageQueries).to.include(`?include=action,author&page[at]=${ oldText.id }&page[limit]=25`);
+      });
+
     assertSelected('Text 3');
+
+    cy
+      .contains('.messaging-history .messaging-card__body', /^Text 1$/)
+      .should(() => {
+        expect(olderRequests).to.equal(1);
+      });
 
     cy
       .go('back')
@@ -1553,17 +1673,17 @@ context('patient action messages', function() {
   });
 
   specify('live updates', function() {
-    const oldest = getText({ sortAt: getDayTs(20, 9), body: 'Oldest text', action: testAction });
-    const fillers = _.times(22, index => getText({ sortAt: getDayTs(10, 8, index), body: `Filler ${ index + 1 }`, action: testAction }));
-    const sent = getText({ sortAt: getDayTs(1, 9), body: 'See you Tuesday.', action: testAction });
-    const mistake = getText({ sortAt: getDayTs(1, 10), body: 'Wrong patient, sorry.', action: testAction });
-    const scheduled = getText({ status: 'scheduled', sortAt: '2099-11-20T15:00:00Z', body: 'Monthly check-in', action: testAction });
-    const firstReply = getText({ direction: 'inbound', sortAt: getDayTs(0, 0, 2), body: 'Is Tuesday at 2 ok?' });
-    const secondReply = getText({ direction: 'inbound', sortAt: getDayTs(0, 0, 3), body: 'Or Wednesday?' });
-    const thirdReply = getText({ direction: 'inbound', sortAt: getDayTs(0, 0, 4), body: 'Thursday works too.' });
-    const lastReply = getText({ direction: 'inbound', sortAt: dayjs().add(1, 'minute').format(), body: 'Great, thanks!' });
-    const lostReply = getText({ direction: 'inbound', sortAt: dayjs().add(2, 'minute').format(), body: 'Are you there?' });
-    const nextReply = getText({ direction: 'inbound', sortAt: dayjs().add(3, 'minute').format(), body: 'Hello?' });
+    const oldest = getText({ time: getDayTs(20, 9), body: 'Oldest text', action: testAction });
+    const fillers = _.times(22, index => getText({ time: getDayTs(10, 8, index), body: `Filler ${ index + 1 }`, action: testAction }));
+    const sent = getText({ time: getDayTs(1, 9), body: 'See you Tuesday.', action: testAction });
+    const mistake = getText({ time: getDayTs(1, 10), body: 'Wrong patient, sorry.', action: testAction });
+    const scheduled = getText({ status: 'scheduled', time: '2099-11-20T15:00:00Z', body: 'Monthly check-in', action: testAction });
+    const firstReply = getText({ direction: 'inbound', time: getDayTs(0, 0, 2), body: 'Is Tuesday at 2 ok?' });
+    const secondReply = getText({ direction: 'inbound', time: getDayTs(0, 0, 3), body: 'Or Wednesday?' });
+    const thirdReply = getText({ direction: 'inbound', time: getDayTs(0, 0, 4), body: 'Thursday works too.' });
+    const lastReply = getText({ direction: 'inbound', time: dayjs().add(1, 'minute').format(), body: 'Great, thanks!' });
+    const lostReply = getText({ direction: 'inbound', time: dayjs().add(2, 'minute').format(), body: 'Are you there?' });
+    const nextReply = getText({ direction: 'inbound', time: dayjs().add(3, 'minute').format(), body: 'Hello?' });
     const otherPatient = getPatient();
     const texts = [oldest, ...fillers, sent, mistake, scheduled];
     let newestRequests = 0;
@@ -1612,7 +1732,7 @@ context('patient action messages', function() {
     cy
       .intercept('POST', `/api/actions/${ testAction.id }/messages`, req => {
         // The server saves the text before it responds.
-        const text = getSavedText(req.body.data, { status: 'queued', sort_at: dayjs().format() }, testAction);
+        const text = getSavedText(req.body.data, testAction);
         texts.push(text);
         markSaved();
         return send.then(() => {
@@ -1644,7 +1764,7 @@ context('patient action messages', function() {
     cy
       .then(() => {
         sent.attributes.status = 'failed';
-        sent.attributes.failure_reason = { code: 'RECIPIENT_NOT_REACHABLE' };
+        sent.attributes.failed_at = getDayTs(0, 0, 1);
       });
 
     sendTextWs('StateChanged', sent);
@@ -1656,7 +1776,7 @@ context('patient action messages', function() {
     cy
       .contains('.messaging-card', 'See you Tuesday.')
       .find('.messaging-card__error')
-      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+      .should('have.text', 'Not delivered to (615) 555-0190.');
 
     cy
       .contains('.messaging-card', 'Monthly check-in')
@@ -1664,8 +1784,7 @@ context('patient action messages', function() {
 
     cy
       .then(() => {
-        scheduled.attributes.status = 'sent';
-        scheduled.attributes.sort_at = getDayTs(0, 0, 1);
+        _.extend(scheduled.attributes, { status: 'sent', phone: '+16155550190', created_at: getDayTs(0, 0, 1), send_at: null });
       });
 
     sendTextWs('StateChanged', scheduled);
@@ -1815,7 +1934,7 @@ context('patient action messages', function() {
       .contains('.messaging-card', 'Tuesday at 2 works.')
       .should('contain', 'Sending…')
       .then(() => {
-        _.find(texts, text => text.attributes.body === 'Tuesday at 2 works.').attributes.status = 'sent';
+        markSent(_.find(texts, text => text.attributes.body === 'Tuesday at 2 works.'));
       });
 
     // The job queue can send the text before the POST responds.
@@ -1877,7 +1996,7 @@ context('patient action messages', function() {
   });
 
   specify('leaving while new messages load', function() {
-    const reply = getText({ direction: 'inbound', sortAt: getDayTs(0, 0, 1), body: 'Running late' });
+    const reply = getText({ direction: 'inbound', time: getDayTs(0, 0, 1), body: 'Running late' });
     const texts = [];
     let releaseNewest;
     const newest = new Cypress.Promise(resolve => {
@@ -1935,7 +2054,7 @@ context('patient action messages', function() {
 
   specify('leaving while earlier messages load', function() {
     const texts = _.times(30, index => getText({
-      sortAt: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
+      time: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
       body: `Text ${ index + 1 }`,
       action: testAction,
     }));

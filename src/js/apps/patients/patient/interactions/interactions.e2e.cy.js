@@ -256,7 +256,7 @@ context('patient interactions', function() {
     const otherFlow = getFlow({ attributes: { name: 'Discharge Follow-up' }, relationships: { patient: getRelationship(patient) } });
     const patientName = `${ patient.attributes.first_name } ${ patient.attributes.last_name }`;
     const sentText = (minute, attributes, relationships = {}) => getMessage({
-      attributes: { direction: 'outbound', status: 'sent', phone: '+16155550190', sort_at: `2026-09-25T10:0${ minute }:00Z`, ...attributes },
+      attributes: { direction: 'outbound', status: 'sent', phone: '+16155550190', reason: null, created_at: `2026-09-25T10:0${ minute }:00Z`, send_at: null, failed_at: null, ...attributes },
       relationships: { author: getRelationship(author), action: getRelationship(textAction), ...relationships },
     });
     const linked = [
@@ -264,16 +264,22 @@ context('patient interactions', function() {
       sentText(1, { body: `Linked follow-up text. ${ 'More detail. '.repeat(80) }` }),
       sentText(2, { direction: 'inbound', status: 'received', body: 'Linked patient reply.' }, { author: getRelationship() }),
       sentText(3, { body: 'Linked auto-reply.', reason: 'auto_reply' }, { author: getRelationship() }),
-      sentText(4, { status: 'failed', body: 'Linked failed text.', failure_reason: { code: 'opted_out' } }),
-      sentText(5, { status: 'scheduled', body: 'Linked scheduled text.' }),
+      sentText(4, { status: 'failed', body: 'Linked failed text.', failed_at: '2026-09-25T10:04:00Z' }),
+      sentText(5, { status: 'scheduled', body: 'Linked scheduled text.', phone: null, send_at: '2099-09-25T10:05:00Z' }),
       sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { action: getRelationship(), author: getRelationship() }),
       sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { action: getRelationship(), author: getRelationship() }),
+      // A scheduled text that could not be sent has no number.
+      sentText(8, { status: 'failed', body: 'Linked unsent text.', phone: null, send_at: '2026-09-25T10:08:00Z' }),
     ];
+    // The reason a text failed is only on its interaction.
+    const failureReasons = { [linked[4].id]: 'opted_out', [linked[8].id]: 'texts_off' };
     const linkedRows = map(linked, message => {
-      const scheduled = message.attributes.status === 'scheduled';
-      const time = message.attributes.sort_at;
+      const scheduled = !!message.attributes.send_at;
+      const time = message.attributes.send_at || message.attributes.created_at;
+      const code = failureReasons[message.id];
+      const metadata = code ? { message_id: message.id, failed_at: time, failure_reason: { code } } : { message_id: message.id };
       return getInteraction({
-        attributes: { channel: 'message', direction: message.attributes.direction, metadata: { message_id: message.id }, occurred_at: scheduled ? null : time, expected_at: scheduled ? time : null },
+        attributes: { channel: 'message', direction: message.attributes.direction, metadata, occurred_at: scheduled ? null : time, expected_at: scheduled ? time : null },
         relationships: {
           message: getRelationship(message),
           action: getRelationship(message.relationships.action.data ? textAction : null),
@@ -365,6 +371,12 @@ context('patient interactions', function() {
       .should('have.text', 'Not delivered to (615) 555-0190. Patient opted out of texts.');
 
     cy
+      .contains('.messaging-card', 'Linked unsent text.')
+      .should('contain', 'Not delivered')
+      .find('.messaging-card__error')
+      .should('have.text', 'Texting for this patient is turned off.');
+
+    cy
       .contains('.messaging-card', 'Linked scheduled text.')
       .should('have.class', 'messaging-card--scheduled')
       .and('not.have.class', 'messaging-card--continuation')
@@ -407,15 +419,16 @@ context('patient interactions', function() {
           patient: { type: 'patients', id: patient.id },
           action: getRelationship(textAction).data,
           author: getRelationship(author).data,
-          attributes: { ...linked[0].attributes, status: 'failed', failed_at: '2026-09-25T10:05:00Z', failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } },
+          attributes: { ...linked[0].attributes, status: 'failed', failed_at: '2026-09-25T10:05:00Z' },
         },
       });
 
+    // The text carries no reason, so a failure without one on the interaction is generic.
     cy
       .contains('.messaging-card', 'Linked outbound text.')
       .should('not.have.class', 'messaging-card--continues')
       .find('.messaging-card__error')
-      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+      .should('have.text', 'Not delivered to (615) 555-0190.');
 
     cy
       .contains('.messaging-card', 'Linked follow-up text.')

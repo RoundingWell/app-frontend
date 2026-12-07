@@ -19,6 +19,6 @@
       {{#unless expanded}}<button class="messaging-card__show-more js-show-more" type="button" aria-controls="{{ bodyId }}" aria-expanded="false">{{ @intl.patients.shared.messaging.messageCardView.showMore }}</button>{{/unless}}
     {{else}}<p class="messaging-card__body">{{ body }}</p>{{/if}}
   </div>
-  {{#if deliveryFailure}}<p class="messaging-card__error">{{formatMessage (intlGet "patients.shared.messaging.messageCardView.notDeliveredTo") phone=(formatPhoneNumber phone)}}{{#if deliveryFailure.reason}} {{ deliveryFailure.reason }}{{/if}}</p>{{/if}}
+  {{#if deliveryFailure}}{{#if phone}}<p class="messaging-card__error">{{formatMessage (intlGet "patients.shared.messaging.messageCardView.notDeliveredTo") phone=(formatPhoneNumber phone)}}{{#if deliveryFailure.reason}} {{ deliveryFailure.reason }}{{/if}}</p>{{else if deliveryFailure.reason}}<p class="messaging-card__error">{{ deliveryFailure.reason }}</p>{{/if}}{{/if}}
   {{#if (isValue sendStatus "failed")}}<p class="messaging-card__error" role="alert">{{ @intl.patients.shared.messaging.messageCardView.sendError }}</p>{{/if}}
 </div>
