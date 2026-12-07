@@ -11,7 +11,7 @@ import i18n from 'js/i18n';
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import ComposerView from 'js/apps/patients/shared/messaging/composer_view';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
-import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
+import { canGroupMessages, isScheduled } from 'js/apps/patients/shared/messaging/message-display';
 
 import LayoutTemplate from './layout.hbs';
 
@@ -231,10 +231,10 @@ const MessagesView = View.extend({
   showWindow({ models, hasOlder }) {
     const currentActionId = this.getOption('currentActionId');
     const shown = filter(models, model => {
-      return model.get('status') !== 'scheduled' || model.getAction()?.id === currentActionId;
+      return !isScheduled(model) || model.getAction()?.id === currentActionId;
     });
 
-    this.days.set(map(groupBy(shown, model => dayjs(model.get('sort_at')).format('YYYY-MM-DD')), (dayModels, id) => {
+    this.days.set(map(groupBy(shown, model => dayjs(model.getTimestamp()).format('YYYY-MM-DD')), (dayModels, id) => {
       const messages = this.days.get(id)?.get('messages') || new Backbone.Collection();
       messages.set(dayModels);
 

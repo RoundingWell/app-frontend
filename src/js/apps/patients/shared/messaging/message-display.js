@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { isEqual } from 'underscore';
 import { Radio } from 'marionette';
 
@@ -20,7 +21,8 @@ export function getMessageSender(model, patient) {
 export function getMessageFailure(model) {
   if (model.get('status') !== 'failed') return;
 
-  return { reason: FAILURE_REASONS[model.get('failure_reason')?.code] };
+  // The text carries no reason; the Interactions page reads it from the interaction.
+  return {};
 }
 
 // Automatic replies (BE `reason: auto_reply`) show muted and never group with other texts.
@@ -28,12 +30,21 @@ export function isAutoReply(model) {
   return model.get('reason') === 'auto_reply';
 }
 
+// A scheduled text whose time has come is being sent, such as a text sent now.
+function isDue(model) {
+  return model.get('status') === 'scheduled' && !dayjs(model.get('send_at')).isAfter(dayjs());
+}
+
 export function getSendStatus(model) {
-  return model.get('send_status') || (model.get('status') === 'queued' ? 'sending' : undefined);
+  return model.get('send_status') || (isDue(model) ? 'sending' : undefined);
+}
+
+export function isScheduled(model) {
+  return model.get('status') === 'scheduled' && !getSendStatus(model);
 }
 
 function getGroupKey(model, patient) {
-  if (model.get('status') === 'scheduled' || isAutoReply(model)) return;
+  if (isScheduled(model) || isAutoReply(model)) return;
 
   return [model.get('direction'), getMessageSender(model, patient), model.get('_action')?.id];
 }

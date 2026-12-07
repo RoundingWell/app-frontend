@@ -95,10 +95,9 @@ export default App.extend({
   },
   async showMessage(id) {
     const message = Radio.request('entities', 'messages:model', id);
-    const date = dayjs(message.get('sort_at')).format('YYYY-MM-DD');
 
     const isShown = contains(this.window.models, message) || await this.loadOlder(signal => {
-      return Radio.request('entities', 'fetch:messages:window:toDate', this.query, this.window, date, { signal });
+      return Radio.request('entities', 'fetch:messages:window:at', this.query, this.window, id, { signal });
     });
 
     if (!isShown) return;
@@ -162,12 +161,10 @@ export default App.extend({
   async onSendMessage(body) {
     const message = Radio.request('entities', 'messages:model', {
       body,
-      status: 'queued',
+      status: 'scheduled',
       direction: 'outbound',
-      phone: this.phone,
-      sort_at: dayjs.utc().format(),
+      created_at: dayjs.utc().format(),
       send_status: 'sending',
-      _patient: this.patient.getResource(),
       _action: this.action.getResource(),
       _author: Radio.request('bootstrap', 'currentUser').getResource(),
     });
