@@ -162,7 +162,7 @@ export default App.extend({
       direction: 'outbound',
       created_at: dayjs.utc().format(),
       send_status: 'sending',
-      _action: this.action.getResource(),
+      _actions: [this.action.getResource()],
       _author: Radio.request('bootstrap', 'currentUser').getResource(),
     });
 
@@ -189,7 +189,7 @@ export default App.extend({
       return;
     }
 
-    // The frame already updated the shown text; a new or moved text needs its action and author loaded.
+    // The frame already updated the shown text; a new, attached or detached text needs its actions and author loaded.
     if (category === 'StateChanged' && isShown) {
       this.showModels(this.window.models);
       return;

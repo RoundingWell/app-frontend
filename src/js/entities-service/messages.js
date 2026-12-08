@@ -21,7 +21,7 @@ const Entity = BaseEntity.extend({
     'fetch:messages:window:at': 'fetchWindowAt',
   },
   fetchByPatient({ patientId, before, at, limit }, options) {
-    const data = { include: 'action,author' };
+    const data = { include: 'actions,author' };
     const page = pick({ before, at, limit }, Boolean);
     if (!isEmpty(page)) data.page = page;
     const url = getUrl(`/api/patients/${ patientId }/messages`, data);

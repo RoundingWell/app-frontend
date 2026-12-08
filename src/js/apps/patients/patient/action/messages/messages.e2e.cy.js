@@ -61,7 +61,7 @@ function isNewestMessagesRequest(req) {
   return isMessagesRequest(req) && !query.has('page[before]') && !query.has('page[after]') && !query.has('page[at]');
 }
 
-function getText({ direction = 'outbound', time = '2026-11-10T15:00:00Z', status = direction === 'inbound' ? 'received' : 'sent', body = 'Text', action, author }) {
+function getText({ direction = 'outbound', time = '2026-11-10T15:00:00Z', status = direction === 'inbound' ? 'received' : 'sent', body = 'Text', action, actions, author }) {
   return getMessage({
     attributes: {
       direction,
@@ -75,7 +75,7 @@ function getText({ direction = 'outbound', time = '2026-11-10T15:00:00Z', status
       ...(status === 'failed' && { failed_at: time }),
     },
     relationships: {
-      action: getRelationship(action),
+      actions: getRelationship(_.compact(_.flatten([action, actions]))),
       author: getRelationship(author),
     },
   });
@@ -88,7 +88,7 @@ function getSavedText(data, action) {
   return getMessage({
     id: data.id,
     attributes: { ...data.attributes, direction: 'outbound', phone: null, created_at: now, send_at: now },
-    relationships: { action: getRelationship(action), author: getRelationship(getCurrentClinician()) },
+    relationships: { actions: getRelationship([action]), author: getRelationship(getCurrentClinician()) },
   });
 }
 
@@ -196,12 +196,14 @@ context('patient action messages', function() {
   }
 
   // Builds the frame when it's sent, from the text as the server has it then.
-  function sendTextWs(category, getFrameText, patient = testPatient) {
+  // `action` is the action that gained or lost the text, on MetadataUpdated only.
+  function sendTextWs(category, getFrameText, { patient = testPatient, action } = {}) {
     cy
       .then(() => {
         const text = _.isFunction(getFrameText) ? getFrameText() : getFrameText;
-        const action = text.relationships.action.data;
-        const payload = { action };
+        const payload = { actions: text.relationships.actions.data };
+
+        if (action) payload.action = getRelationship(action).data;
 
         if (category !== 'ResourceDeleted') {
           payload.author = text.relationships.author.data;
@@ -226,6 +228,8 @@ context('patient action messages', function() {
     const autoReply = getText({ time: getDayTs(1, 10, 1), status: 'failed', body: 'We see your message.', action: testAction });
     autoReply.attributes.reason = 'auto_reply';
     const organization = getText({ time: getDayTs(9, 9), body: 'Checking in after your visit.', action: otherAction });
+    // A text on several actions shows no link on the current action, even if another action is older.
+    const shared = getText({ direction: 'inbound', time: getDayTs(6, 10), body: 'Texted from a shared phone.', actions: [otherAction, testAction] });
     // A failed text stays on the day it was sent, or the day it was scheduled for.
     const undelivered = getText({ time: getDayTs(9, 11), status: 'failed', body: 'Undelivered text', action: otherAction });
     undelivered.attributes.failed_at = getDayTs(5, 9);
@@ -251,7 +255,7 @@ context('patient action messages', function() {
     });
 
     routeOrganizationMessaging(true);
-    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, textsOn, [email, call]);
+    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, shared, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, textsOn, [email, call]);
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -261,7 +265,7 @@ context('patient action messages', function() {
       .wait('@routePatientMessages')
       .itsUrl()
       .its('search')
-      .should('equal', '?include=action,author&page[limit]=25');
+      .should('equal', '?include=actions,author&page[limit]=25');
 
     cy
       .get('.messaging-history')
@@ -270,7 +274,7 @@ context('patient action messages', function() {
       .and('not.contain', 'Unsent draft')
       .and('not.contain', 'Emailed discharge papers')
       .find('.messaging-card')
-      .should('have.length', 14);
+      .should('have.length', 15);
 
     cy
       .get('.patient-action__title')
@@ -397,6 +401,11 @@ context('patient action messages', function() {
       .should('have.text', 'Message Nov 1');
 
     cy
+      .contains('.messaging-card', 'Texted from a shared phone.')
+      .find('.js-work')
+      .should('not.exist');
+
+    cy
       .contains('.messaging-history__day', getDateLabel(undelivered.attributes.created_at))
       .contains('.messaging-card', 'Undelivered text')
       .should('contain', 'Not delivered')
@@ -465,7 +474,28 @@ context('patient action messages', function() {
     cy
       .contains('.messaging-card', 'Sent from Interactions')
       .find('.js-work')
-      .should('not.exist');
+      .should('not.exist')
+      .then(() => {
+        otherScheduled.relationships.actions = getRelationship([testAction]);
+      });
+
+    // A scheduled text has one action: attaching it to this action replaces the other one.
+    sendTextWs('MetadataUpdated', otherScheduled, { action: testAction });
+
+    cy
+      .contains('.messaging-card', 'Reminder for another action')
+      .should('have.class', 'messaging-card--scheduled')
+      .find('.js-work')
+      .should('not.exist')
+      .then(() => {
+        otherScheduled.relationships.actions = getRelationship([otherAction]);
+      });
+
+    sendTextWs('MetadataUpdated', otherScheduled, { action: testAction });
+
+    cy
+      .get('.messaging-history')
+      .should('not.contain', 'Reminder for another action');
 
     cy
       .get('.patient-action__activity')
@@ -1571,7 +1601,7 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should(() => {
-        expect(messageQueries).to.include(`?include=action,author&page[at]=${ nearText.id }&page[limit]=25`);
+        expect(messageQueries).to.include(`?include=actions,author&page[at]=${ nearText.id }&page[limit]=25`);
       });
 
     assertSelected('Text 12');
@@ -1592,7 +1622,7 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should(() => {
-        expect(messageQueries).to.include(`?include=action,author&page[at]=${ oldText.id }&page[limit]=25`);
+        expect(messageQueries).to.include(`?include=actions,author&page[at]=${ oldText.id }&page[limit]=25`);
       });
 
     assertSelected('Text 3');
@@ -1713,7 +1743,8 @@ context('patient action messages', function() {
         if (!isNewestMessagesRequest(req)) return;
         newestRequests += 1;
 
-        if (newestRequests === 2) req.alias = 'routeMovedMessages';
+        if (newestRequests === 2) req.alias = 'routeAttachedMessages';
+        if (newestRequests === 3) req.alias = 'routeMovedMessages';
 
         if (newestFails) {
           req.alias = 'routeNewestMessagesError';
@@ -1806,10 +1837,22 @@ context('patient action messages', function() {
       .get('.messaging-history')
       .should('not.contain', getDateLabel('2099-11-20T15:00:00Z'))
       .then(() => {
-        scheduled.relationships.action = getRelationship(otherAction);
+        scheduled.relationships.actions = getRelationship([testAction, otherAction]);
       });
 
-    sendTextWs('MetadataUpdated', scheduled);
+    sendTextWs('MetadataUpdated', scheduled, { action: otherAction });
+
+    cy.wait('@routeAttachedMessages');
+
+    cy
+      .contains('.messaging-card', 'Monthly check-in')
+      .find('.js-work')
+      .should('not.exist')
+      .then(() => {
+        scheduled.relationships.actions = getRelationship([otherAction]);
+      });
+
+    sendTextWs('MetadataUpdated', scheduled, { action: testAction });
 
     cy
       .contains('.messaging-card', 'Monthly check-in')
@@ -1819,7 +1862,7 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .should(() => {
-        expect(newestRequests).to.equal(2);
+        expect(newestRequests).to.equal(3);
       });
 
     // The moved text's load returns the texts saved before the delete; let it land first.
@@ -1842,7 +1885,7 @@ context('patient action messages', function() {
       });
 
     // Another patient's texts and interaction frames don't load texts; the request count below checks it.
-    sendTextWs('ResourceCreated', getText({ direction: 'inbound' }), otherPatient);
+    sendTextWs('ResourceCreated', getText({ direction: 'inbound' }), { patient: otherPatient });
 
     cy
       .sendWs({
@@ -1911,7 +1954,7 @@ context('patient action messages', function() {
       .and('not.contain', 'See you Tuesday.')
       .then(() => {
         // The first visit, the moved text, the first reply, the held load, and the load after it.
-        expect(newestRequests).to.equal(5);
+        expect(newestRequests).to.equal(6);
       });
 
     cy

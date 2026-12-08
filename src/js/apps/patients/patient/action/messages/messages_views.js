@@ -231,7 +231,7 @@ const MessagesView = View.extend({
   showWindow({ models, hasOlder }) {
     const currentActionId = this.getOption('currentActionId');
     const shown = filter(models, model => {
-      return !isScheduled(model) || model.getAction()?.id === currentActionId;
+      return !isScheduled(model) || !!model.getActions().get(currentActionId);
     });
 
     this.days.set(map(groupBy(shown, model => dayjs(model.getTimestamp()).format('YYYY-MM-DD')), (dayModels, id) => {

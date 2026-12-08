@@ -1,5 +1,6 @@
 import Store from 'backbone.store';
 import dayjs from 'dayjs';
+import { Radio } from 'marionette';
 
 import BaseCollection from 'js/base/collection';
 import BaseModel from 'js/base/model';
@@ -18,8 +19,9 @@ export function compareMessages(left, right) {
   return String(left.id).localeCompare(String(right.id));
 }
 
-function setFrame({ attributes, action, author }) {
-  this.set({ ...attributes, _action: action, _author: author });
+// On MetadataUpdated, `action` is the action that gained or lost the text, not the text's relationship.
+function setFrame({ attributes, actions, author }) {
+  this.set({ ...attributes, _actions: actions, _author: author });
 }
 
 const _Model = BaseModel.extend({
@@ -34,10 +36,9 @@ const _Model = BaseModel.extend({
       this.destroy({ isDeleted: true });
     },
   },
+  // Only new texts are saved.
   urlRoot() {
-    if (!this.isNew()) return '/api/messages';
-
-    return `/api/actions/${ this.get('_action').id }/messages`;
+    return `/api/actions/${ this.get('_actions')[0].id }/messages`;
   },
   // A text with a send time shows at it, a failed scheduled text too; any other text shows at its creation time.
   getTimestamp() {
@@ -46,8 +47,8 @@ const _Model = BaseModel.extend({
   getAuthor() {
     return this.getRelationship('_author');
   },
-  getAction() {
-    return this.getRelationship('_action');
+  getActions() {
+    return Radio.request('entities', 'actions:collection', this.get('_actions'));
   },
 });
 
