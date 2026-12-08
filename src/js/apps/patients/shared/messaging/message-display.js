@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { isEqual } from 'underscore';
+import { isEqual, pluck } from 'underscore';
 import { Radio } from 'marionette';
 
 import i18n from 'js/i18n';
@@ -46,7 +46,7 @@ export function isScheduled(model) {
 function getGroupKey(model, patient) {
   if (isScheduled(model) || isAutoReply(model)) return;
 
-  return [model.get('direction'), getMessageSender(model, patient), model.get('_action')?.id];
+  return [model.get('direction'), getMessageSender(model, patient), pluck(model.get('_actions'), 'id').sort()];
 }
 
 export function canGroupMessages(left, right, patient) {

@@ -34,8 +34,18 @@ const MessageCardView = View.extend({
       workName: this.getWorkName(),
     };
   },
+  // On Interactions the interaction's action is given; the text's actions are not loaded there.
+  // On an action page, a text on several actions links to none on the current action, else to its oldest action.
+  getWorkAction() {
+    const currentActionId = this.getOption('currentActionId');
+    if (!currentActionId) return this.getOption('action');
+
+    const actions = this.model.getActions();
+
+    return actions.get(currentActionId) || actions.first();
+  },
   getWorkName() {
-    const action = this.model.getAction();
+    const action = this.getWorkAction();
     if (!action) return this.getOption('flow')?.get('name');
     if (action.id === this.getOption('currentActionId')) return;
 
@@ -73,7 +83,7 @@ const MessageCardView = View.extend({
   },
   onClickWork() {
     const patientId = this.getOption('patient').id;
-    const action = this.model.getAction();
+    const action = this.getWorkAction();
 
     if (!action) {
       Radio.trigger('event-router', 'patient:flow', patientId, this.getOption('flow').id);

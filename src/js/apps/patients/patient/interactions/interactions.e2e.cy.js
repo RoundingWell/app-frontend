@@ -252,12 +252,15 @@ context('patient interactions', function() {
 
     const author = getClinician({ attributes: { name: 'Jessica Davenport' } });
     const textAction = getAction({ attributes: { name: 'Message Sep 25' }, relationships: { patient: getRelationship(patient) } });
+    // A deleted action keeps its texts. A detach moves the interaction to the oldest action that is not deleted,
+    // or to none. Interactions does not load the text's actions.
+    const deletedAction = getAction({ attributes: { name: 'Deleted action' }, relationships: { patient: getRelationship(patient) } });
     const textFlow = getFlow({ attributes: { name: 'Welcome Home Outreach' }, relationships: { patient: getRelationship(patient) } });
     const otherFlow = getFlow({ attributes: { name: 'Discharge Follow-up' }, relationships: { patient: getRelationship(patient) } });
     const patientName = `${ patient.attributes.first_name } ${ patient.attributes.last_name }`;
     const sentText = (minute, attributes, relationships = {}) => getMessage({
       attributes: { direction: 'outbound', status: 'sent', phone: '+16155550190', reason: null, created_at: `2026-09-25T10:0${ minute }:00Z`, send_at: null, failed_at: null, ...attributes },
-      relationships: { author: getRelationship(author), action: getRelationship(textAction), ...relationships },
+      relationships: { author: getRelationship(author), actions: getRelationship([deletedAction, textAction]), ...relationships },
     });
     const linked = [
       sentText(0, { body: 'Linked outbound text.' }),
@@ -266,8 +269,8 @@ context('patient interactions', function() {
       sentText(3, { body: 'Linked auto-reply.', reason: 'auto_reply' }, { author: getRelationship() }),
       sentText(4, { status: 'failed', body: 'Linked failed text.', failed_at: '2026-09-25T10:04:00Z' }),
       sentText(5, { status: 'scheduled', body: 'Linked scheduled text.', phone: null, send_at: '2099-09-25T10:05:00Z' }),
-      sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { action: getRelationship(), author: getRelationship() }),
-      sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { action: getRelationship(), author: getRelationship() }),
+      sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { actions: getRelationship([deletedAction]), author: getRelationship() }),
+      sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { actions: getRelationship([]), author: getRelationship() }),
       // A scheduled text that could not be sent has no number.
       sentText(8, { status: 'failed', body: 'Linked unsent text.', phone: null, send_at: '2026-09-25T10:08:00Z' }),
     ];
@@ -278,12 +281,13 @@ context('patient interactions', function() {
       const time = message.attributes.send_at || message.attributes.created_at;
       const code = failureReasons[message.id];
       const metadata = code ? { message_id: message.id, failed_at: time, failure_reason: { code } } : { message_id: message.id };
+      const onTextAction = some(message.relationships.actions.data, { id: textAction.id });
       return getInteraction({
         attributes: { channel: 'message', direction: message.attributes.direction, metadata, occurred_at: scheduled ? null : time, expected_at: scheduled ? time : null },
         relationships: {
           message: getRelationship(message),
-          action: getRelationship(message.relationships.action.data ? textAction : null),
-          flow: getRelationship(message.relationships.action.data ? null : (message === linked[7] ? otherFlow : textFlow)),
+          action: getRelationship(onTextAction ? textAction : null),
+          flow: getRelationship(onTextAction ? null : (message === linked[7] ? otherFlow : textFlow)),
         },
       });
     });
@@ -417,7 +421,7 @@ context('patient interactions', function() {
         resource: { type: 'messages', id: linked[0].id },
         payload: {
           patient: { type: 'patients', id: patient.id },
-          action: getRelationship(textAction).data,
+          actions: linked[0].relationships.actions.data,
           author: getRelationship(author).data,
           attributes: { ...linked[0].attributes, status: 'failed', failed_at: '2026-09-25T10:05:00Z' },
         },

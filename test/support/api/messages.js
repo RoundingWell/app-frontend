@@ -1,5 +1,5 @@
 import { v7 as uuid } from 'uuid';
-import { filter, findIndex, identity, sortBy, some } from 'underscore';
+import { filter, findIndex, identity, sortBy } from 'underscore';
 
 import { getResource, getRelationship, mergeJsonApi } from 'helpers/json-api';
 
@@ -9,8 +9,8 @@ const TYPE = 'messages';
 
 export function getMessage(data = {}) {
   const resource = getResource({ ...fxMessages[0], id: uuid() }, TYPE, {
-    patients: getRelationship([]),
-    action: getRelationship(),
+    patient: getRelationship(),
+    actions: getRelationship([]),
     author: getRelationship(),
   });
 
@@ -57,9 +57,9 @@ Cypress.Commands.add('routePatientMessages', (mutator = identity) => {
     .intercept('GET', '/api/patients/*/messages*', request => {
       const patientId = new URL(request.url).pathname.split('/')[3];
       const data = filter(body.data, message => {
-        const patients = message.relationships.patients.data;
+        const patient = message.relationships.patient.data;
 
-        return !patients.length || some(patients, { id: patientId });
+        return !patient || patient.id === patientId;
       });
 
       request.reply({ body: { ...body, data: getMessagePage(data, new URL(request.url).searchParams) } });

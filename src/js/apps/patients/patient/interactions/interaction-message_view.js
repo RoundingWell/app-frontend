@@ -43,7 +43,8 @@ const InteractionMessageView = View.extend({
       tagName: 'div',
       model: message,
       patient: Radio.request('entities', 'patients:model', this.getOption('patientId')),
-      flow: message.getAction() ? undefined : this.model.getFlow(),
+      action: this.model.getAction(),
+      flow: this.model.getFlow(),
       // A failure can arrive on the interaction (metadata.failed_at) instead of the text.
       deliveryFailure: getDeliveryFailure(this.model),
     }));
