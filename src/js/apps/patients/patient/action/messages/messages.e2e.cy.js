@@ -1,6 +1,7 @@
 import _ from 'underscore';
 import dayjs from 'dayjs';
 
+import formatDate from 'helpers/format-date';
 import { getResource, getRelationship } from 'helpers/json-api';
 import fxTestSettings from 'fixtures/test/settings';
 
@@ -2336,13 +2337,25 @@ context('patient action messages', function() {
       attributes: { channel: 'message', direction: 'outbound', occurred_at: '2026-11-10T16:00:00Z', expected_at: null, metadata: { message_id: linkedMessage.id } },
       relationships: { action: getRelationship(regularAction), flow: getRelationship(), message: getRelationship(linkedMessage) },
     });
+    // A scheduled text's interaction is expected at its send time.
+    const scheduledMessage = getText({ status: 'scheduled', time: '2099-11-20T15:00:00Z', body: 'Scheduled activity text' });
+    const scheduledText = getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', occurred_at: null, expected_at: scheduledMessage.attributes.send_at, metadata: { message_id: scheduledMessage.id } },
+      relationships: { action: getRelationship(regularAction), flow: getRelationship(), message: getRelationship(scheduledMessage) },
+    });
+    // Activity shows no "Sending…": a text past its send time shows the plain time.
+    const dueMessage = getText({ status: 'scheduled', time: '2026-11-10T17:00:00Z', body: 'Due activity text' });
+    const dueText = getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', occurred_at: null, expected_at: dueMessage.attributes.send_at, metadata: { message_id: dueMessage.id } },
+      relationships: { action: getRelationship(regularAction), flow: getRelationship(), message: getRelationship(dueMessage) },
+    });
 
     routeMessageAction([], regularAction, textsOn, [regularText, linkedText]);
 
     cy
       .routePatientInteractions(fx => {
-        fx.data = [regularText, linkedText];
-        fx.included = [linkedMessage];
+        fx.data = [regularText, linkedText, scheduledText, dueText];
+        fx.included = [linkedMessage, scheduledMessage, dueMessage];
 
         return fx;
       });
@@ -2367,6 +2380,29 @@ context('patient action messages', function() {
       .and('contain', 'Linked activity text')
       .and('contain', 'Action name updated from Message Mar 3 to Message Mar 3 - Urgent')
       .and('not.contain', 'due to');
+
+    cy
+      .get('.patient-action__activity')
+      .contains('.patient-interactions__item', 'Scheduled activity text')
+      .should('have.class', 'patient-interactions__item--scheduled')
+      .find('.patient-interactions__time')
+      .should('contain', `Scheduled ${ formatDate(scheduledMessage.attributes.send_at, 'AT_TIME') }`);
+
+    cy
+      .get('.patient-action__activity')
+      .contains('.patient-interactions__item', 'Linked activity text')
+      .should('not.have.class', 'patient-interactions__item--scheduled')
+      .find('.patient-interactions__time')
+      .should('not.contain', 'Scheduled');
+
+    cy
+      .get('.patient-action__activity')
+      .contains('.patient-interactions__item', 'Due activity text')
+      .should('not.have.class', 'patient-interactions__item--scheduled')
+      .find('.patient-interactions__time')
+      .should('contain', formatDate(dueMessage.attributes.send_at, 'AT_TIME'))
+      .and('not.contain', 'Scheduled')
+      .and('not.contain', 'Sending…');
 
     cy
       .get('.messaging-history')

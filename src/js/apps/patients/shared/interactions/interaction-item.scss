@@ -68,6 +68,13 @@
   padding: 12px 16px;
 }
 
+// Same as a scheduled message card (`messaging-card--scheduled`).
+.patient-interactions__item--scheduled .patient-interactions__card {
+  background: transparent;
+  border: 1px dashed color(blue);
+  box-shadow: none;
+}
+
 .patient-interactions__item--continues {
   padding-bottom: 0;
 
