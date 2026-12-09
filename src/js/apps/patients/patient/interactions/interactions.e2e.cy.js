@@ -299,6 +299,7 @@ context('patient interactions', function() {
     // Texting changes are texts with no message. Two texts that would group sit around the first change.
     const staff = getClinician({ attributes: { name: 'Sam Rivera' }, relationships: { team: getRelationship(teamCoordinator) } });
     const teamless = getClinician({ attributes: { name: 'Alex Kim' }, relationships: { team: getRelationship(null) } });
+    const missingClinician = getClinician({ id: '01a2a0f0-0000-7000-8000-000000000001' });
     const splitTexts = [
       sentText(0, { body: 'Text before a texting change.', created_at: '2026-09-25T09:50:00Z' }),
       sentText(0, { body: 'Text after a texting change.', created_at: '2026-09-25T09:52:00Z' }),
@@ -307,18 +308,25 @@ context('patient interactions', function() {
       attributes: { channel: 'message', direction: 'outbound', metadata: { message_id: message.id }, occurred_at: message.attributes.created_at },
       relationships: { message: getRelationship(message), action: getRelationship(textAction), flow: getRelationship() },
     }));
-    const textingChange = (minute, direction, metadata, clinician) => getInteraction({
-      attributes: { channel: 'message', direction, metadata: { phone_number: '+16155550111', ...metadata }, occurred_at: `2026-09-25T09:5${ minute }:00Z` },
+    const textingChange = (time, direction, metadata, clinician) => getInteraction({
+      attributes: { channel: 'message', direction, metadata: { phone_number: '+16155550111', ...metadata }, occurred_at: `2026-09-25T${ time }:00Z` },
       relationships: { message: getRelationship(), clinician: getRelationship(clinician || null) },
     });
+    const unknownTexting = textingChange('09:59', 'outbound', { texting: 'dnc_pending', clinician_id: staff.id }, staff);
     const textingRows = [
-      textingChange(1, 'inbound', { texting: 'opted_out', source: null }),
-      textingChange(3, 'inbound', { texting: 'opted_in', source: null, phone_number: '+16155550190' }),
-      textingChange(4, 'outbound', { texting: 'off', clinician_id: staff.id }, staff),
-      textingChange(5, 'outbound', { texting: 'on', clinician_id: staff.id }, staff),
-      textingChange(6, 'inbound', { texting: 'opted_out', source: 'Phamily' }),
-      textingChange(7, 'inbound', { texting: 'opted_in', source: 'Phamily' }),
-      textingChange(8, 'outbound', { texting: 'off', clinician_id: teamless.id }, teamless),
+      textingChange('09:49', 'outbound', { texting: 'dnc_off' }),
+      textingChange('09:51', 'inbound', { texting: 'opted_out', source: null }),
+      textingChange('09:53', 'inbound', { texting: 'opted_in', source: null, phone_number: '+16155550190' }),
+      textingChange('09:54', 'outbound', { texting: 'off', clinician_id: staff.id }, staff),
+      textingChange('09:55', 'outbound', { texting: 'on', clinician_id: staff.id }, staff),
+      textingChange('09:56', 'inbound', { texting: 'opted_out', source: 'Phamily' }),
+      textingChange('09:57', 'inbound', { texting: 'opted_in', source: 'Phamily' }),
+      textingChange('09:58', 'outbound', { texting: 'off', clinician_id: teamless.id }, teamless),
+      textingChange('10:20', 'outbound', { texting: 'dnc_on', clinician_id: staff.id }, staff),
+      textingChange('10:21', 'outbound', { texting: 'dnc_on', clinician_id: staff.id, phone_number: null }, staff),
+      textingChange('10:22', 'outbound', { texting: 'dnc_off', clinician_id: staff.id, phone_number: '' }, staff),
+      textingChange('10:23', 'outbound', { texting: 'dnc_off', clinician_id: teamless.id }, teamless),
+      textingChange('10:24', 'outbound', { texting: 'dnc_on', clinician_id: missingClinician.id }, missingClinician),
     ];
 
     cy
@@ -332,7 +340,7 @@ context('patient interactions', function() {
         return fx;
       })
       .routePatientInteractions(fx => {
-        fx.data = [...splitRows, ...textingRows, ...linkedRows];
+        fx.data = [...splitRows, ...textingRows, unknownTexting, ...linkedRows];
         fx.included = [...splitTexts, ...linked, author, staff, teamless, textAction, textFlow, otherFlow];
         return fx;
       })
@@ -362,6 +370,7 @@ context('patient interactions', function() {
       .get('.patient-interactions-texting')
       .should($lines => {
         expect($lines.toArray().map(line => line.textContent.replace(/\s+/g, ' ').trim())).to.deep.equal([
+          `${ patientName } was removed from Do Not Contact • 9:49 AM`,
           `${ patientName } opted out of texts to (615) 555-0111 by texting STOP • 9:51 AM`,
           `${ patientName } opted in to texts to (615) 555-0190 by texting START • 9:53 AM`,
           'Sam Rivera (Coordinator) turned off texts to (615) 555-0111 • 9:54 AM',
@@ -369,20 +378,27 @@ context('patient interactions', function() {
           `${ patientName }'s opt-out of texts to (615) 555-0111 was imported from Phamily • 9:56 AM`,
           `${ patientName }'s opt-in to texts to (615) 555-0111 was imported from Phamily • 9:57 AM`,
           'Alex Kim turned off texts to (615) 555-0111 • 9:58 AM',
+          'Sam Rivera (Coordinator) set Do Not Contact, which turned off texts to (615) 555-0111 • 10:20 AM',
+          'Sam Rivera (Coordinator) set Do Not Contact • 10:21 AM',
+          'Sam Rivera (Coordinator) turned off Do Not Contact • 10:22 AM',
+          'Alex Kim turned off Do Not Contact • 10:23 AM',
+          `${ patientName } was set to Do Not Contact, which turned off texts to (615) 555-0111 • 10:24 AM`,
         ]);
       });
 
     cy
-      .get('.patient-interactions-texting')
-      .first()
+      .contains('.patient-interactions-texting', 'by texting STOP')
       .find('strong')
       .should('have.text', patientName);
 
     cy
-      .get('.patient-interactions-texting')
-      .eq(2)
+      .contains('.patient-interactions-texting', 'turned off texts')
       .find('strong')
       .should('have.text', 'Sam Rivera');
+
+    cy
+      .get(`.patient-interactions time[datetime="${ unknownTexting.attributes.occurred_at }"]`)
+      .should('not.exist');
 
     cy
       .get('.patient-interactions-texting')

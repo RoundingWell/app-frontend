@@ -22,6 +22,15 @@ careOptsFrontend:
           turnedOn: '<strong>{ clinician }</strong> ({ team }) turned on texts to { phone }'
           turnedOffNoTeam: '<strong>{ clinician }</strong> turned off texts to { phone }'
           turnedOnNoTeam: '<strong>{ clinician }</strong> turned on texts to { phone }'
+          dncOn: '<strong>{ clinician }</strong> ({ team }) set Do Not Contact, which turned off texts to { phone }'
+          dncOnNoTeam: '<strong>{ clinician }</strong> set Do Not Contact, which turned off texts to { phone }'
+          dncOnNoNumber: '<strong>{ clinician }</strong> ({ team }) set Do Not Contact'
+          dncOnNoNumberNoTeam: '<strong>{ clinician }</strong> set Do Not Contact'
+          dncOff: '<strong>{ clinician }</strong> ({ team }) turned off Do Not Contact'
+          dncOffNoTeam: '<strong>{ clinician }</strong> turned off Do Not Contact'
+          dncOnNoClinician: '<strong>{ patient }</strong> was set to Do Not Contact, which turned off texts to { phone }'
+          dncOnNoNumberNoClinician: '<strong>{ patient }</strong> was set to Do Not Contact'
+          dncOffNoClinician: '<strong>{ patient }</strong> was removed from Do Not Contact'
           optedOutImported: "<strong>{ patient }</strong>'s opt-out of texts to { phone } was imported from { source }"
           optedInImported: "<strong>{ patient }</strong>'s opt-in to texts to { phone } was imported from { source }"
       action:
