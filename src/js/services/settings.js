@@ -7,7 +7,6 @@ export default App.extend({
   channelName: 'settings',
   radioRequests: {
     'get': 'getSetting',
-    'messaging:enabled': 'isMessagingEnabled',
   },
   initialize({ settings }) {
     this.settings = settings;
@@ -31,11 +30,5 @@ export default App.extend({
     if (!setting) return;
 
     return setting.get('value');
-  },
-  isMessagingEnabled() {
-    const organizationEnabled = this.settings.get('messaging_enabled')?.get('value');
-    const workspaceEnabled = Radio.request('workspace', 'current').get('settings').messaging_enabled;
-
-    return organizationEnabled === true && workspaceEnabled !== false;
   },
 });

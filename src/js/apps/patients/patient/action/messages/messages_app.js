@@ -29,7 +29,7 @@ export default App.extend({
       limit: 25,
     };
 
-    const composerRequest = Radio.request('settings', 'messaging:enabled') && Radio.request('entities', 'fetch:patientPhones:collection', patient.id, { signal })
+    const composerRequest = Radio.request('settings', 'get', 'messaging_enabled') && Radio.request('entities', 'fetch:patientPhones:collection', patient.id, { signal })
       .then(phones => {
         const { status, phone } = phones.getTexting();
 
