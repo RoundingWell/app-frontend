@@ -17,6 +17,7 @@ import { getDeliveryFailure, hasInteractionCardContent } from 'js/apps/patients/
 import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
 
 import InteractionMessageView, { getCardMessage } from './interaction-message_view';
+import InteractionTextingView from './interaction-texting_view';
 import ScrollEdgesBehavior from './scroll-edges_behavior';
 
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
@@ -62,6 +63,7 @@ const InteractionsDayListView = CollectionView.extend({
   tagName: 'ol',
   className: 'patient-interactions__day-list',
   childView(model) {
+    if (model.isTextingChange()) return InteractionTextingView;
     return getCardMessage(model) ? InteractionMessageView : InteractionItemView;
   },
   collectionEvents: { change: 'updateGrouping' },

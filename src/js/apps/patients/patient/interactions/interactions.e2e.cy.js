@@ -129,7 +129,7 @@ context('patient interactions', function() {
     cy
       .intercept({ method: 'GET', url: '/api/patients/*/interactions*', middleware: true }, req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3') req.alias = 'previewInteractions';
+        if (query.get('page[limit]') === '10') req.alias = 'previewInteractions';
         else if (query.has('filter[action]') || query.has('filter[flow]')) req.alias = 'activityInteractions';
         else if (query.has('page[at]')) req.alias = 'anchoredPatientInteractions';
       });
@@ -234,7 +234,11 @@ context('patient interactions', function() {
         return fx;
       })
       .routePatientInteractions(fx => {
-        fx.data = messages.slice(0, 3);
+        // The widget hides texting changes, even when they are the newest.
+        fx.data = [...messages.slice(0, 3), ...map(['opted_out', 'off'], (texting, index) => getInteraction({
+          attributes: { channel: 'message', direction: 'inbound', metadata: { texting, phone_number: '+16155550111' }, occurred_at: `2026-09-24T12:0${ index }:00Z` },
+          relationships: { message: getRelationship() },
+        }))];
         return fx;
       })
       .visit(`/patient/${ patient.id }/workflow`);
@@ -292,6 +296,31 @@ context('patient interactions', function() {
       });
     });
 
+    // Texting changes are texts with no message. Two texts that would group sit around the first change.
+    const staff = getClinician({ attributes: { name: 'Sam Rivera' }, relationships: { team: getRelationship(teamCoordinator) } });
+    const teamless = getClinician({ attributes: { name: 'Alex Kim' }, relationships: { team: getRelationship(null) } });
+    const splitTexts = [
+      sentText(0, { body: 'Text before a texting change.', created_at: '2026-09-25T09:50:00Z' }),
+      sentText(0, { body: 'Text after a texting change.', created_at: '2026-09-25T09:52:00Z' }),
+    ];
+    const splitRows = map(splitTexts, message => getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', metadata: { message_id: message.id }, occurred_at: message.attributes.created_at },
+      relationships: { message: getRelationship(message), action: getRelationship(textAction), flow: getRelationship() },
+    }));
+    const textingChange = (minute, direction, metadata, clinician) => getInteraction({
+      attributes: { channel: 'message', direction, metadata: { phone_number: '+16155550111', ...metadata }, occurred_at: `2026-09-25T09:5${ minute }:00Z` },
+      relationships: { message: getRelationship(), clinician: getRelationship(clinician || null) },
+    });
+    const textingRows = [
+      textingChange(1, 'inbound', { texting: 'opted_out', source: null }),
+      textingChange(3, 'inbound', { texting: 'opted_in', source: null, phone_number: '+16155550190' }),
+      textingChange(4, 'outbound', { texting: 'off', clinician_id: staff.id }, staff),
+      textingChange(5, 'outbound', { texting: 'on', clinician_id: staff.id }, staff),
+      textingChange(6, 'inbound', { texting: 'opted_out', source: 'Phamily' }),
+      textingChange(7, 'inbound', { texting: 'opted_in', source: 'Phamily' }),
+      textingChange(8, 'outbound', { texting: 'off', clinician_id: teamless.id }, teamless),
+    ];
+
     cy
       .routesForPatientAction()
       .routePatient(fx => {
@@ -303,8 +332,8 @@ context('patient interactions', function() {
         return fx;
       })
       .routePatientInteractions(fx => {
-        fx.data = linkedRows;
-        fx.included = [...linked, author, textAction, textFlow, otherFlow];
+        fx.data = [...splitRows, ...textingRows, ...linkedRows];
+        fx.included = [...splitTexts, ...linked, author, staff, teamless, textAction, textFlow, otherFlow];
         return fx;
       })
       .routeAction(fx => {
@@ -327,7 +356,46 @@ context('patient interactions', function() {
       .wait('@routePatientInteractions')
       .itsUrl()
       .its('search')
-      .should('contain', 'include=action.flow,flow,message.author');
+      .should('contain', 'include=action.flow,flow,message.author,clinician');
+
+    cy
+      .get('.patient-interactions-texting')
+      .should($lines => {
+        expect($lines.toArray().map(line => line.textContent.replace(/\s+/g, ' ').trim())).to.deep.equal([
+          `${ patientName } opted out of texts to (615) 555-0111 by texting STOP • 9:51 AM`,
+          `${ patientName } opted in to texts to (615) 555-0190 by texting START • 9:53 AM`,
+          'Sam Rivera (Coordinator) turned off texts to (615) 555-0111 • 9:54 AM',
+          'Sam Rivera (Coordinator) turned on texts to (615) 555-0111 • 9:55 AM',
+          `${ patientName }'s opt-out of texts to (615) 555-0111 was imported from Phamily • 9:56 AM`,
+          `${ patientName }'s opt-in to texts to (615) 555-0111 was imported from Phamily • 9:57 AM`,
+          'Alex Kim turned off texts to (615) 555-0111 • 9:58 AM',
+        ]);
+      });
+
+    cy
+      .get('.patient-interactions-texting')
+      .first()
+      .find('strong')
+      .should('have.text', patientName);
+
+    cy
+      .get('.patient-interactions-texting')
+      .eq(2)
+      .find('strong')
+      .should('have.text', 'Sam Rivera');
+
+    cy
+      .get('.patient-interactions-texting')
+      .find('button')
+      .should('not.exist');
+
+    cy
+      .contains('.messaging-card', 'Text before a texting change.')
+      .should('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Text after a texting change.')
+      .should('not.have.class', 'messaging-card--continuation');
 
     cy
       .contains('.messaging-card', 'Linked outbound text.')
@@ -465,6 +533,23 @@ context('patient interactions', function() {
     cy
       .location('pathname')
       .should('equal', `/one/patient/${ patient.id }/action/${ textAction.id }`);
+
+    cy
+      .go('back');
+
+    cy
+      .get('.patient-interactions[aria-busy="false"]')
+      .find('.patient-interactions-texting')
+      .should('have.length', textingRows.length);
+
+    cy
+      .get('.patient-interactions__filters [data-filter="messages"]')
+      .click();
+
+    cy
+      .get('.patient-interactions[aria-busy="false"]')
+      .find('.patient-interactions-texting')
+      .should('not.exist');
   });
 
   specify('limits anchored one-item pages with included and filtered-out pivots', function() {
@@ -538,7 +623,7 @@ context('patient interactions', function() {
       .window()
       .then(win => {
         foreignDelivered = observeInteractionMessage(win, foreign.id, fixtures);
-        previewReads = countReads(3);
+        previewReads = countReads(10);
         rows[25].attributes.metadata.note = 'Newer server note';
         rows[49].attributes.metadata.clinician_name = 'Newer server sender';
       });
@@ -554,13 +639,13 @@ context('patient interactions', function() {
       .then(() => foreignDelivered);
 
     cy
-      .then(() => Promise.all(filter(requestCompletions, completion => new URL(completion.requestUrl, 'http://localhost').searchParams.get('page[limit]') === '3')));
+      .then(() => Promise.all(filter(requestCompletions, completion => new URL(completion.requestUrl, 'http://localhost').searchParams.get('page[limit]') === '10')));
 
     cy
       .get('.patient-interactions-preview__sender')
       .then($senders => {
         const senders = $senders.text();
-        const reads = countReads(3);
+        const reads = countReads(10);
         const assertUnchanged = () => {
           expect(senders, 'another patient cannot refresh this preview').to.contain('Guard sender 49');
           expect(senders).not.to.contain('Newer server sender');
@@ -3744,7 +3829,7 @@ context('patient interactions', function() {
       .wait('@previewInteractions')
       .its('request.url')
       .then(url => {
-        expect(new URL(url).searchParams.get('page[limit]')).to.equal('3');
+        expect(new URL(url).searchParams.get('page[limit]')).to.equal('10');
       });
 
     cy
@@ -3862,7 +3947,7 @@ context('patient interactions', function() {
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (!query.has('filter[channel]') || query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || targetFilter.started) return;
+        if (!query.has('filter[channel]') || query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || targetFilter.started) return;
         return targetFilter.reply(req, { data: [interaction, previousDay], included: [action] });
       });
 
@@ -4486,7 +4571,7 @@ context('patient interactions', function() {
       })
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || dateFilter.started) return;
+        if (query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || dateFilter.started) return;
         return dateFilter.reply(req, { data: [] });
       });
 
@@ -4551,7 +4636,7 @@ context('patient interactions', function() {
       })
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || dateIntent.started) return;
+        if (query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || dateIntent.started) return;
         return dateIntent.reply(req, { data: [] });
       });
 
@@ -4610,7 +4695,7 @@ context('patient interactions', function() {
 
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
-        if (new URL(req.url).searchParams.get('page[limit]') === '3') {
+        if (new URL(req.url).searchParams.get('page[limit]') === '10') {
           req.reply({ body: { data: [interaction], included: [action] } });
           return;
         }
@@ -4670,7 +4755,7 @@ context('patient interactions', function() {
 
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
-        if (new URL(req.url).searchParams.get('page[limit]') === '3') {
+        if (new URL(req.url).searchParams.get('page[limit]') === '10') {
           req.reply({ body: { data: [carePlanMessage] } });
           return;
         }

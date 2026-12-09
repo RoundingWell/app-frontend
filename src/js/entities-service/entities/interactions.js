@@ -81,6 +81,12 @@ const _Model = BaseModel.extend({
   getMessage() {
     return this.getRelationship('_message');
   },
+  getClinician() {
+    return this.getRelationship('_clinician');
+  },
+  isTextingChange() {
+    return this.get('channel') === 'message' && !!this.get('metadata')?.texting;
+  },
 });
 
 const Model = Store(_Model, TYPE);

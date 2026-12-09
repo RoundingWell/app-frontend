@@ -1,3 +1,4 @@
+import { first } from 'underscore';
 import { Radio } from 'marionette';
 
 import { addError } from 'js/datadog';
@@ -17,11 +18,14 @@ export default App.extend({
     this.showView(new RecentInteractionsView({ model: patient }));
     this.getView().showLoading();
   },
-  prepareStart({ patient }, { signal }) {
-    return Radio.request('entities', 'fetch:interactions:collection:byPatient', {
+  async prepareStart({ patient }, { signal }) {
+    // The BE can not filter out texting changes, so read more and keep the newest 3 that are not.
+    const collection = await Radio.request('entities', 'fetch:interactions:collection:byPatient', {
       patientId: patient.id,
-      limit: 3,
+      limit: 10,
     }, { signal });
+
+    return Radio.request('entities', 'interactions:collection', first(collection.reject(model => model.isTextingChange()), 3));
   },
   onStart(app, options, collection) {
     this.getView().showInteractions(collection);

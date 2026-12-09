@@ -15,6 +15,15 @@ careOptsFrontend:
           retry: Retry
           loading: Loading interactions…
           empty: No interactions yet.
+        interactionTextingView:
+          optedOut: '<strong>{ patient }</strong> opted out of texts to { phone } by texting STOP'
+          optedIn: '<strong>{ patient }</strong> opted in to texts to { phone } by texting START'
+          turnedOff: '<strong>{ clinician }</strong> ({ team }) turned off texts to { phone }'
+          turnedOn: '<strong>{ clinician }</strong> ({ team }) turned on texts to { phone }'
+          turnedOffNoTeam: '<strong>{ clinician }</strong> turned off texts to { phone }'
+          turnedOnNoTeam: '<strong>{ clinician }</strong> turned on texts to { phone }'
+          optedOutImported: "<strong>{ patient }</strong>'s opt-out of texts to { phone } was imported from { source }"
+          optedInImported: "<strong>{ patient }</strong>'s opt-in to texts to { phone } was imported from { source }"
       action:
         actionApp:
           notFound: The Action you requested does not exist.
