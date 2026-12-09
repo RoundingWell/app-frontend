@@ -151,6 +151,11 @@ context('patient interactions', function() {
       ['outbound', { disposition: 'Scheduling', note: 'Sent the scheduling link.' }, 'Sent the scheduling link.'],
       ['inbound', { disposition: 'Scheduling', note: 'Patient asked to reschedule.' }, 'Patient asked to reschedule.'],
       ['outbound', { message: 'Ordinary outbound message.' }, 'Ordinary outbound message.'],
+      ['outbound', {
+        message: 'Legacy SMS rejected by the carrier.',
+        phone_number: '+16155550190',
+        delivery: { status: 'failed', reason: { code: 'RECIPIENT_NOT_OPTED_IN' } },
+      }, 'Legacy SMS rejected by the carrier.'],
       ['inbound', { body: 'Ordinary patient reply.' }, 'Ordinary patient reply.'],
       ['outbound', {}],
       ['inbound', null],
@@ -215,6 +220,11 @@ context('patient interactions', function() {
           }
         });
     }
+
+    cy
+      .contains('.patient-interactions__item', 'Legacy SMS rejected by the carrier.')
+      .find('.patient-interactions__send-error')
+      .should('have.text', 'Not delivered to (615) 555-0190. Patient opted out of texts.');
 
     cy
       .contains('.patient-interactions__item', 'Requested a callback.')

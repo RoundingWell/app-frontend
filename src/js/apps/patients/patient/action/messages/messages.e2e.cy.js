@@ -804,6 +804,64 @@ context('patient action messages', function() {
       .should('have.value', 'One more thing.');
   });
 
+  specify('keeps a failed local send before saved texts with the same timestamp', function() {
+    const time = '2026-12-09T12:00:00Z';
+    const texts = _.map(['First saved text', 'Second saved text'], body => getText({ time, body, action: testAction }));
+    const savedBodies = texts.slice().sort((left, right) => left.id.localeCompare(right.id)).map(text => text.attributes.body);
+
+    routeOrganizationMessaging(true);
+    routeMessageAction(texts);
+
+    cy
+      .intercept('POST', `/api/actions/${ testAction.id }/messages`, {
+        statusCode: 400,
+        body: { errors: [{ detail: 'Invalid', source: { pointer: '/data/attributes/body' } }] },
+      })
+      .as('routePostMessage')
+      .visitOnClock(`/patient/${ testPatient.id }/action/${ testAction.id }`, { now: time, functionNames: ['Date'] })
+      .wait('@routeAction')
+      .wait('@routePatientMessages');
+
+    cy
+      .get('.messaging-composer .js-input')
+      .type('Failed local text');
+
+    cy
+      .get('.messaging-composer .js-send')
+      .click()
+      .wait('@routePostMessage');
+
+    cy
+      .contains('.messaging-card', 'Failed local text')
+      .should('contain', 'Not sent');
+
+    cy
+      .get('.messaging-card__body')
+      .should($bodies => {
+        expect($bodies.toArray().map(el => el.textContent.trim())).to.deep.equal(['Failed local text', ...savedBodies]);
+      });
+
+    const reply = getText({ direction: 'inbound', time, body: 'New patient reply' });
+
+    cy
+      .then(() => {
+        texts.push(reply);
+      });
+
+    sendTextWs('ResourceCreated', reply);
+
+    cy
+      .wait('@routePatientMessages');
+
+    cy
+      .get('.messaging-card__body')
+      .should($bodies => {
+        const orderedBodies = [...texts].sort((left, right) => left.id.localeCompare(right.id)).map(text => text.attributes.body);
+
+        expect($bodies.toArray().map(el => el.textContent.trim())).to.deep.equal(['Failed local text', ...orderedBodies]);
+      });
+  });
+
   specify('leaving while a message sends', function() {
     const texts = [];
     let newestRequests = 0;
@@ -1198,12 +1256,13 @@ context('patient action messages', function() {
 
   specify('jumping to a date', function() {
     const texts = _.times(30, index => getText({
-      time: `2026-11-${ String(index + 1).padStart(2, '0') }T15:00:00Z`,
+      time: dayjs(`2026-11-${ String(index + 1).padStart(2, '0') }T12:00:00`).format(),
       body: `Text ${ index + 1 }`,
       action: testAction,
     }));
 
     let olderFails = true;
+    let olderRequests = 0;
     let releaseOlder;
     const olderMessages = new Cypress.Promise(resolve => {
       releaseOlder = resolve;
@@ -1215,6 +1274,7 @@ context('patient action messages', function() {
     cy
       .intercept('GET', '/api/patients/*/messages*', req => {
         if (!isOlderMessagesRequest(req)) return;
+        olderRequests++;
         req.alias = 'routeOlderMessages';
         if (olderFails) {
           req.reply({ forceNetworkError: true });
@@ -1230,8 +1290,23 @@ context('patient action messages', function() {
       .as('routePostMessage');
 
     cy
-      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
-      .wait('@routeAction');
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`, {
+        onBeforeLoad(win) {
+          const nativeMatchMedia = win.matchMedia.bind(win);
+          cy.stub(win, 'matchMedia').callsFake(query => {
+            if (query === '(prefers-reduced-motion: reduce)') return { matches: true };
+
+            return nativeMatchMedia(query);
+          });
+          cy.spy(win.Element.prototype, 'scrollBy').as('scrollHistory');
+        },
+      })
+      .wait('@routeAction')
+      .wait('@routePatientMessages');
+
+    cy
+      .get('@scrollHistory')
+      .should('have.been.calledWithMatch', { behavior: 'auto' });
 
     cy
       .get('.messaging-history .messaging-card')
@@ -1251,6 +1326,45 @@ context('patient action messages', function() {
       .should($header => {
         const viewportTop = $header.closest('.patient-action')[0].getBoundingClientRect().top;
         expect($header[0].getBoundingClientRect().top).to.be.closeTo(viewportTop, 1);
+      });
+
+    cy
+      .get('.messaging-history__header-date .js-date-button')
+      .click({ scrollBehavior: false });
+
+    cy
+      .contains('.js-picklist-item', 'Jump to a specific date')
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal .datepicker__days a')
+      .contains(/^20$/)
+      .click();
+
+    cy
+      .get('.messaging-history__header-date .js-date-label')
+      .should('have.text', getDateLabel(texts[19].attributes.created_at))
+      .then(() => {
+        expect(olderRequests, 'requests for older messages').to.equal(0);
+      });
+
+    cy
+      .get('.messaging-history__header-date .js-date-button')
+      .click({ scrollBehavior: false });
+
+    cy
+      .contains('.js-picklist-item', 'Today')
+      .click();
+
+    cy
+      .contains('.messaging-card', 'Text 30')
+      .should($card => {
+        const viewport = $card.closest('.patient-action')[0].getBoundingClientRect();
+        const header = $card.closest('.messaging-history').find('.messaging-history__header')[0].getBoundingClientRect();
+        const card = $card[0].getBoundingClientRect();
+
+        expect(card.top).to.be.at.least(header.bottom);
+        expect(card.bottom).to.be.at.most(viewport.bottom);
       });
 
     cy
@@ -1362,6 +1476,48 @@ context('patient action messages', function() {
     cy
       .get('@routeOlderMessages.all')
       .should('have.length', 2);
+  });
+
+  specify('keeps the empty history when the last message is deleted with the calendar open', function() {
+    const text = getText({ time: '2026-11-30T15:00:00Z', body: 'Last remaining text', action: testAction });
+
+    routeOrganizationMessaging(true);
+    routeMessageAction([text]);
+
+    cy
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-history__header-date .js-date-button')
+      .click({ scrollBehavior: false });
+
+    cy
+      .contains('.js-picklist-item', 'Jump to a specific date')
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal')
+      .should('be.visible');
+
+    sendTextWs('ResourceDeleted', text);
+
+    cy
+      .get('.messaging-history')
+      .should('contain', 'No messages yet.');
+
+    cy
+      .get('.patient-interactions__calendar-modal .datepicker__days a')
+      .contains(/^20$/)
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal')
+      .should('not.exist');
+
+    cy
+      .get('.messaging-history')
+      .should('contain', 'No messages yet.');
   });
 
   specify('jumping to a date after a failed scheduled text', function() {
