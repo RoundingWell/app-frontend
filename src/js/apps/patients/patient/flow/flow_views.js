@@ -201,6 +201,8 @@ const ActionItemView = View.extend({
       hasForm: this.model.getForm(),
       attachmentCount: this.model.getFiles().length,
       commentCount: this.model.commentCount(),
+      hasMessages: this.model.canHaveMessages(),
+      messageCount: this.model.messageCount(),
     };
   },
   regions: {
@@ -216,6 +218,7 @@ const ActionItemView = View.extend({
     'click .js-primary': 'onClickPrimary',
     'click .js-attachments': 'onClickAttachments',
     'click .js-comments': 'onClickComments',
+    'click .js-messages': 'onClickMessages',
     'click .js-no-click': stopEventPropagation,
     'click .js-action-surface': 'onClickSurface',
   },
@@ -243,6 +246,10 @@ const ActionItemView = View.extend({
   onClickComments(event) {
     event.stopImmediatePropagation();
     this.navigateToAction({ section: 'comments' });
+  },
+  onClickMessages(event) {
+    event.stopImmediatePropagation();
+    this.navigateToAction({ section: 'messages' });
   },
   onRender() {
     const canEdit = this.canEdit;

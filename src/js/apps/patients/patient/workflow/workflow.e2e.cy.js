@@ -105,6 +105,7 @@ context('patient workflow page', function() {
       attributes: {
         name: 'First In List',
         details: 'Action details content.',
+        tags: ['message'],
         duration: 0,
         due_date: null,
         due_time: null,
@@ -114,6 +115,9 @@ context('patient workflow page', function() {
           iconType: 'fas',
           color: 'red',
         },
+      },
+      meta: {
+        messages: { total: 0, latest: null },
       },
       relationships: {
         owner: getRelationship(teamCoordinator),
@@ -514,6 +518,12 @@ context('patient workflow page', function() {
       .find('.fa-comment')
       .should('not.exist');
 
+    cy
+      .get('.action-card')
+      .eq(1)
+      .find('.js-messages')
+      .should('not.exist');
+
     cy.routeAction(fx => {
       fx.data = mergeJsonApi(testAction, {
         relationships: {
@@ -547,6 +557,34 @@ context('patient workflow page', function() {
     cy
       .url()
       .should('contain', `/patient/${ testPatient.id }/action/${ testAction.id }`);
+
+    cy
+      .visit(`/patient/${ testPatient.id }/workflow`)
+      .wait('@routePatient')
+      .wait('@routePatientActions')
+      .wait('@routePatientFlows');
+
+    cy
+      .contains('.action-card', 'First In List')
+      .find('.js-messages')
+      .should('have.attr', 'aria-label', '0 messages')
+      .and('have.text', '0')
+      .click()
+      .wait('@routeAction');
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ testPatient.id }/action/${ testAction.id }`);
+
+    cy
+      .get('.patient-action__title')
+      .find('.js-messages')
+      .should('have.attr', 'aria-label', '0 messages')
+      .and('have.text', '0');
+
+    cy
+      .get('[data-messages-region]')
+      .should('be.focused');
 
     cy
       .visit(`/patient/${ testPatient.id }/workflow`)

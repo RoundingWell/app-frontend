@@ -15,16 +15,24 @@ careOptsFrontend:
           retry: Retry
           loading: Loading interactions…
           empty: No interactions yet.
-        dateControlView:
-          jumpToDate: Jump to date
-          jumpTo: Jump to...
-          today: Today
-          yesterday: Yesterday
-          lastWeek: Last week
-          lastMonth: Last month
-          beginning: The very beginning
-          specificDate: Jump to a specific date
-          closeDate: Close calendar
+        interactionTextingView:
+          optedOut: '<strong>{ patient }</strong> opted out of texts to { phone } by texting STOP'
+          optedIn: '<strong>{ patient }</strong> opted in to texts to { phone } by texting START'
+          turnedOff: '<strong>{ clinician }</strong> ({ team }) turned off texts to { phone }'
+          turnedOn: '<strong>{ clinician }</strong> ({ team }) turned on texts to { phone }'
+          turnedOffNoTeam: '<strong>{ clinician }</strong> turned off texts to { phone }'
+          turnedOnNoTeam: '<strong>{ clinician }</strong> turned on texts to { phone }'
+          dncOn: '<strong>{ clinician }</strong> ({ team }) set Do Not Contact, which turned off texts to { phone }'
+          dncOnNoTeam: '<strong>{ clinician }</strong> set Do Not Contact, which turned off texts to { phone }'
+          dncOnNoNumber: '<strong>{ clinician }</strong> ({ team }) set Do Not Contact'
+          dncOnNoNumberNoTeam: '<strong>{ clinician }</strong> set Do Not Contact'
+          dncOff: '<strong>{ clinician }</strong> ({ team }) turned off Do Not Contact'
+          dncOffNoTeam: '<strong>{ clinician }</strong> turned off Do Not Contact'
+          dncOnNoClinician: '<strong>{ patient }</strong> was set to Do Not Contact, which turned off texts to { phone }'
+          dncOnNoNumberNoClinician: '<strong>{ patient }</strong> was set to Do Not Contact'
+          dncOffNoClinician: '<strong>{ patient }</strong> was removed from Do Not Contact'
+          optedOutImported: "<strong>{ patient }</strong>'s opt-out of texts to { phone } was imported from { source }"
+          optedInImported: "<strong>{ patient }</strong>'s opt-in to texts to { phone } was imported from { source }"
       action:
         actionApp:
           notFound: The Action you requested does not exist.
@@ -37,6 +45,9 @@ careOptsFrontend:
             durationLabel: Duration
             ownerLabel: Owner
             stateLabel: State
+          nameView:
+            messagesCountLabel: "{itemCount, plural, one {# message} other {# messages}}"
+            messagesLabel: Messages
           readOnlyActionView:
             dueDayLabel: Due
             durationLabel: Duration
@@ -78,6 +89,7 @@ careOptsFrontend:
             formResponded: '<strong>{ name }</strong> ({ team }) worked on the form { form }'
             formUpdated: '<strong>{ name }</strong> ({ team }) added the form { form }'
             nameUpdated: '<strong>{ name }</strong> ({ team }) updated the name of this action from { from_name } to { to_name }'
+            nameUpdatedWithReason: '<strong>{ name }</strong> ({ team }) updated the name of this action from { from_name } to { to_name } due to { reason }'
             stateUpdated: '<strong>{ name }</strong> ({ team }) changed the state to { to_state }'
             teamAssigned: '<strong>{ name }</strong> ({ team }) changed the owner to { to_team }'
           system:
@@ -93,6 +105,7 @@ careOptsFrontend:
             formResponded: '<strong>Form</strong> { form } worked on'
             formUpdated: '<strong>Form</strong> { form } added'
             nameUpdated: '<strong>Action name</strong> updated from { from_name } to { to_name }'
+            nameUpdatedWithReason: '<strong>Action name</strong> updated from { from_name } to { to_name } due to { reason }'
             stateUpdated: '<strong>State</strong> changed to { to_state }'
             teamAssigned: '<strong>Owner</strong> changed to { to_team }'
           activityHeadingText: Activity
@@ -102,6 +115,16 @@ careOptsFrontend:
             edited: (Edited)
         dialerView:
           label: Dialer
+        messages:
+          messagesViews:
+            beginning: Beginning of messages with { name }
+            empty: No messages yet.
+            error: Messages could not be loaded.
+            heading: Messages
+            older: Show earlier messages
+            olderError: Earlier messages could not be loaded. Try again.
+            subheading: All messages with { name }
+            viewOnInteractions: View on Interactions
       workflow:
         workflowViews:
           closedBtn: Closed
@@ -239,9 +262,24 @@ careOptsFrontend:
           title: Schedule for { owner }
     shared:
       interactions:
+        dateControlView:
+          jumpToDate: Jump to date
+          jumpTo: Jump to...
+          today: Today
+          yesterday: Yesterday
+          lastWeek: Last week
+          lastMonth: Last month
+          beginning: The very beginning
+          specificDate: Jump to a specific date
+          closeDate: Close calendar
         interactionItemView:
           showMore: Show more
           viewOnInteractions: View on Interactions
+          cantReceiveTexts: This number can't receive texts.
+          notDelivered: Not delivered
+          notDeliveredTo: Not delivered to {phone}.
+          optedOut: Patient opted out of texts.
+          textsOff: Texting for this patient is turned off.
           message: Message
           call: Call
           voicemail: Voicemail
@@ -282,7 +320,35 @@ careOptsFrontend:
           retry: Retry
           loading: Loading interactions…
           loadError: Interactions could not be loaded.
+      messaging:
+        composerView:
+          heading: New Message
+          noTextingNumber: '{name} has no texting number.'
+          optedOut: '{name} opted out of texts.'
+          placeholder: Write a message to {name}…
+          send: Send
+          textsOff: Texting {name} is turned off.
+          to: To
+        messageCardView:
+          notDelivered: Not delivered
+          notDeliveredTo: Not delivered to {phone}.
+          notSent: Not sent
+          scheduled: Scheduled
+          sendError: Message could not be sent.
+          sending: Sending…
+          showMore: Show more
+          viaSmsAutoReply: via SMS auto-reply
       widgets:
+        messagePatientViews:
+          loadError: Messaging details could not be loaded.
+          loading: Loading messaging details…
+          messagePatient: New Message Action
+          noTextingNumber: No texting number
+          openMessageActions: Open Message Actions
+          optedOut: Opted Out
+          texting: Texting
+          textsOff: Texts Off
+          textsOn: Texts On
         recentInteractionsViews:
           interactionsTab: Interactions
           message: Message
@@ -301,6 +367,8 @@ careOptsFrontend:
         added: "Added"
         attachmentsLabel: "{itemCount, plural, one {# attachment} other {# attachments}}"
         commentsLabel: "{itemCount, plural, one {# comment} other {# comments}}"
+        messagesCountLabel: "{itemCount, plural, one {# message} other {# messages}}"
+        messagesLabel: Messages
         newAction: New Action
         updated: "Updated"
       actionsViews:

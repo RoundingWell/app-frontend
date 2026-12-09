@@ -116,11 +116,26 @@ Below is an example of a more advanced wrapper template:
 * dob
 * sex
 * interactions
+* messagePatient
 * status
 * divider
 * workspaces
 
 The `interactions` category renders the patient’s three most recent interactions and a link to the full page. Add an `interactions` widget slug to a patient panel listed in the `sidebar` setting. It does not require widget `values`; the widget fetches the patient's interactions directly.
+
+The `messagePatient` category shows the patient's texting opt-in status (from the `messaging` patient field) and links to their open `message`-tagged actions. It does not require widget `values`. It is hidden, along with a panel that holds only this widget, when messaging is off for the organization or workspace.
+
+Set `definition.program_action_id` to show a **New Message Action** button. Each click creates a new action for the patient from that program action and opens it. The button is hidden without `program_action_id` or when the user can't add work (`work:own`), and disabled unless the patient is opted in.
+
+```json
+{
+  "category": "messagePatient",
+  "slug": "message-patient",
+  "definition": {
+    "program_action_id": "<uuid>"
+  }
+}
+```
 
 ### Form Widget
 

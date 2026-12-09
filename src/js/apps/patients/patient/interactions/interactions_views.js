@@ -1,5 +1,5 @@
 import Backbone from 'backbone';
-import { contains, groupBy, map } from 'underscore';
+import { contains, each, groupBy, map, some } from 'underscore';
 import dayjs from 'dayjs';
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View, CollectionView } from 'marionette';
@@ -13,11 +13,14 @@ import i18n from 'js/i18n';
 import Tooltip from 'js/components/tooltip';
 
 import InteractionItemView from 'js/apps/patients/shared/interactions/interaction-item_view';
-import { hasInteractionCardContent } from 'js/apps/patients/shared/interactions/display';
+import { getDeliveryFailure, hasInteractionCardContent } from 'js/apps/patients/shared/interactions/display';
+import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
 
+import InteractionMessageView, { getCardMessage } from './interaction-message_view';
+import InteractionTextingView, { hasTextingCopy } from './interaction-texting_view';
 import ScrollEdgesBehavior from './scroll-edges_behavior';
 
-import InteractionDateControlView from './date-control_view';
+import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import LayoutTemplate from './layout.hbs';
 import { InteractionsLoadingView, InteractionsErrorView } from 'js/apps/patients/shared/interactions/interactions-status_views';
 
@@ -37,19 +40,38 @@ function getRelationIdentity(model) {
   return flow ? `flow:${ flow.id }` : undefined;
 }
 
-function canGroupInteractions(left, right) {
-  if (!left || !right || getDate(left) !== getDate(right)) return false;
+function canGroupCards(left, right) {
   if (!hasInteractionCardContent(left) || !hasInteractionCardContent(right)) return false;
   if (left.getChannelGroup() !== right.getChannelGroup()) return false;
   const relation = getRelationIdentity(left);
   return !!relation && relation === getRelationIdentity(right);
 }
 
+// Texts from different flows keep separate cards so each shows its flow link.
+function canGroupTexts(left, right, patient) {
+  if (getDeliveryFailure(left) || left.getFlow()?.id !== right.getFlow()?.id) return false;
+  return canGroupMessages(getCardMessage(left), getCardMessage(right), patient);
+}
+
+function canGroupInteractions(left, right, patient) {
+  if (!left || !right || getDate(left) !== getDate(right)) return false;
+  if (getCardMessage(left) || getCardMessage(right)) return canGroupTexts(left, right, patient);
+  return canGroupCards(left, right);
+}
+
 const InteractionsDayListView = CollectionView.extend({
   tagName: 'ol',
   className: 'patient-interactions__day-list',
-  childView: InteractionItemView,
+  childView(model) {
+    if (model.isTextingChange()) return InteractionTextingView;
+    return getCardMessage(model) ? InteractionMessageView : InteractionItemView;
+  },
+  viewFilter({ model }) {
+    return !model.isTextingChange() || hasTextingCopy(model);
+  },
   collectionEvents: { change: 'updateGrouping' },
+  childViewEvents: { 'change:message': 'updateGrouping' },
+  stateEvents: { 'change:interactionId': 'updateGrouping' },
   childViewOptions() {
     return {
       patientId: this.getOption('patientId'),
@@ -60,12 +82,23 @@ const InteractionsDayListView = CollectionView.extend({
     this.updateGrouping();
   },
   updateGrouping() {
+    const patient = Radio.request('entities', 'patients:model', this.getOption('patientId'));
+    const interactionId = this.getState().get('interactionId');
+    let group = [];
     this.children.each(view => {
       const index = this.collection.indexOf(view.model);
+      const continues = canGroupInteractions(view.model, this.collection.at(index + 1), patient);
       view.setGrouping(
-        index > 0 && canGroupInteractions(this.collection.at(index - 1), view.model),
-        canGroupInteractions(view.model, this.collection.at(index + 1)),
+        index > 0 && canGroupInteractions(this.collection.at(index - 1), view.model, patient),
+        continues,
       );
+      group.push(view);
+      if (continues) return;
+      if (getCardMessage(view.model)) {
+        const isSelected = some(group, item => item.model.id === interactionId);
+        each(group, item => item.setCardSelected(isSelected));
+      }
+      group = [];
     });
   },
 });

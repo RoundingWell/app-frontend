@@ -6,11 +6,12 @@ import formatDate from 'helpers/format-date';
 
 import { getAction } from 'support/api/actions';
 import { getInteraction, getPage } from 'support/api/interactions';
+import { getMessage } from 'support/api/messages';
 import { getFlow } from 'support/api/flows';
 import { getPatient } from 'support/api/patients';
 import { getActivity } from 'support/api/events';
 import { getComment } from 'support/api/comments';
-import { getCurrentClinician } from 'support/api/clinicians';
+import { getClinician, getCurrentClinician } from 'support/api/clinicians';
 import { stateTodo } from 'support/api/states';
 import { teamCoordinator } from 'support/api/teams';
 
@@ -128,7 +129,7 @@ context('patient interactions', function() {
     cy
       .intercept({ method: 'GET', url: '/api/patients/*/interactions*', middleware: true }, req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3') req.alias = 'previewInteractions';
+        if (query.get('page[limit]') === '10') req.alias = 'previewInteractions';
         else if (query.has('filter[action]') || query.has('filter[flow]')) req.alias = 'activityInteractions';
         else if (query.has('page[at]')) req.alias = 'anchoredPatientInteractions';
       });
@@ -156,7 +157,7 @@ context('patient interactions', function() {
       ['outbound', { note: null, disposition: '' }],
     ];
     const messages = map(cases, ([direction, metadata], index) => getInteraction({
-      attributes: { channel: 'sms', direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
+      attributes: { channel: 'message', direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
     }));
     const voicemail = getInteraction({
       attributes: { channel: 'voicemail', direction: 'outbound', occurred_at: '2026-09-24T11:00:00Z', metadata: { disposition: 'Left VM', note: 'Requested a callback.' } },
@@ -233,7 +234,11 @@ context('patient interactions', function() {
         return fx;
       })
       .routePatientInteractions(fx => {
-        fx.data = messages.slice(0, 3);
+        // The widget hides texting changes, even when they are the newest.
+        fx.data = [...messages.slice(0, 3), ...map(['opted_out', 'off'], (texting, index) => getInteraction({
+          attributes: { channel: 'message', direction: 'inbound', metadata: { texting, phone_number: '+16155550111' }, occurred_at: `2026-09-24T12:0${ index }:00Z` },
+          relationships: { message: getRelationship() },
+        }))];
         return fx;
       })
       .visit(`/patient/${ patient.id }/workflow`);
@@ -248,6 +253,319 @@ context('patient interactions', function() {
           'Outbound Message • Text Sent',
         ]);
       });
+
+    const author = getClinician({ attributes: { name: 'Jessica Davenport' } });
+    const textAction = getAction({ attributes: { name: 'Message Sep 25' }, relationships: { patient: getRelationship(patient) } });
+    // A deleted action keeps its texts. A detach moves the interaction to the oldest action that is not deleted,
+    // or to none. Interactions does not load the text's actions.
+    const deletedAction = getAction({ attributes: { name: 'Deleted action' }, relationships: { patient: getRelationship(patient) } });
+    const textFlow = getFlow({ attributes: { name: 'Welcome Home Outreach' }, relationships: { patient: getRelationship(patient) } });
+    const otherFlow = getFlow({ attributes: { name: 'Discharge Follow-up' }, relationships: { patient: getRelationship(patient) } });
+    const patientName = `${ patient.attributes.first_name } ${ patient.attributes.last_name }`;
+    const sentText = (minute, attributes, relationships = {}) => getMessage({
+      attributes: { direction: 'outbound', status: 'sent', phone: '+16155550190', reason: null, created_at: `2026-09-25T10:0${ minute }:00Z`, send_at: null, failed_at: null, ...attributes },
+      relationships: { author: getRelationship(author), actions: getRelationship([deletedAction, textAction]), ...relationships },
+    });
+    const linked = [
+      sentText(0, { body: 'Linked outbound text.' }),
+      sentText(1, { body: `Linked follow-up text. ${ 'More detail. '.repeat(80) }` }),
+      sentText(2, { direction: 'inbound', status: 'received', body: 'Linked patient reply.' }, { author: getRelationship() }),
+      sentText(3, { body: 'Linked auto-reply.', reason: 'auto_reply' }, { author: getRelationship() }),
+      sentText(4, { status: 'failed', body: 'Linked failed text.', failed_at: '2026-09-25T10:04:00Z' }),
+      sentText(5, { status: 'scheduled', body: 'Linked scheduled text.', phone: null, send_at: '2099-09-25T10:05:00Z' }),
+      sentText(6, { direction: 'inbound', status: 'received', body: 'Linked flow text.' }, { actions: getRelationship([deletedAction]), author: getRelationship() }),
+      sentText(7, { direction: 'inbound', status: 'received', body: 'Other flow text.' }, { actions: getRelationship([]), author: getRelationship() }),
+      // A scheduled text that could not be sent has no number.
+      sentText(8, { status: 'failed', body: 'Linked unsent text.', phone: null, send_at: '2026-09-25T10:08:00Z' }),
+    ];
+    // The reason a text failed is only on its interaction.
+    const failureReasons = { [linked[4].id]: 'opted_out', [linked[8].id]: 'texts_off' };
+    const linkedRows = map(linked, message => {
+      const scheduled = !!message.attributes.send_at;
+      const time = message.attributes.send_at || message.attributes.created_at;
+      const code = failureReasons[message.id];
+      const metadata = code ? { message_id: message.id, failed_at: time, failure_reason: { code } } : { message_id: message.id };
+      const onTextAction = some(message.relationships.actions.data, { id: textAction.id });
+      return getInteraction({
+        attributes: { channel: 'message', direction: message.attributes.direction, metadata, occurred_at: scheduled ? null : time, expected_at: scheduled ? time : null },
+        relationships: {
+          message: getRelationship(message),
+          action: getRelationship(onTextAction ? textAction : null),
+          flow: getRelationship(onTextAction ? null : (message === linked[7] ? otherFlow : textFlow)),
+        },
+      });
+    });
+
+    // Texting changes are texts with no message. Two texts that would group sit around the first change.
+    const staff = getClinician({ attributes: { name: 'Sam Rivera' }, relationships: { team: getRelationship(teamCoordinator) } });
+    const teamless = getClinician({ attributes: { name: 'Alex Kim' }, relationships: { team: getRelationship(null) } });
+    const missingClinician = getClinician({ id: '01a2a0f0-0000-7000-8000-000000000001' });
+    const splitTexts = [
+      sentText(0, { body: 'Text before a texting change.', created_at: '2026-09-25T09:50:00Z' }),
+      sentText(0, { body: 'Text after a texting change.', created_at: '2026-09-25T09:52:00Z' }),
+    ];
+    const splitRows = map(splitTexts, message => getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', metadata: { message_id: message.id }, occurred_at: message.attributes.created_at },
+      relationships: { message: getRelationship(message), action: getRelationship(textAction), flow: getRelationship() },
+    }));
+    const textingChange = (time, direction, metadata, clinician) => getInteraction({
+      attributes: { channel: 'message', direction, metadata: { phone_number: '+16155550111', ...metadata }, occurred_at: `2026-09-25T${ time }:00Z` },
+      relationships: { message: getRelationship(), clinician: getRelationship(clinician || null) },
+    });
+    const unknownTexting = textingChange('09:59', 'outbound', { texting: 'dnc_pending', clinician_id: staff.id }, staff);
+    const textingRows = [
+      textingChange('09:49', 'outbound', { texting: 'dnc_off' }),
+      textingChange('09:51', 'inbound', { texting: 'opted_out', source: null }),
+      textingChange('09:53', 'inbound', { texting: 'opted_in', source: null, phone_number: '+16155550190' }),
+      textingChange('09:54', 'outbound', { texting: 'off', clinician_id: staff.id }, staff),
+      textingChange('09:55', 'outbound', { texting: 'on', clinician_id: staff.id }, staff),
+      textingChange('09:56', 'inbound', { texting: 'opted_out', source: 'Phamily' }),
+      textingChange('09:57', 'inbound', { texting: 'opted_in', source: 'Phamily' }),
+      textingChange('09:58', 'outbound', { texting: 'off', clinician_id: teamless.id }, teamless),
+      textingChange('10:20', 'outbound', { texting: 'dnc_on', clinician_id: staff.id }, staff),
+      textingChange('10:21', 'outbound', { texting: 'dnc_on', clinician_id: staff.id, phone_number: null }, staff),
+      textingChange('10:22', 'outbound', { texting: 'dnc_off', clinician_id: staff.id, phone_number: '' }, staff),
+      textingChange('10:23', 'outbound', { texting: 'dnc_off', clinician_id: teamless.id }, teamless),
+      textingChange('10:24', 'outbound', { texting: 'dnc_on', clinician_id: missingClinician.id }, missingClinician),
+    ];
+
+    cy
+      .routesForPatientAction()
+      .routePatient(fx => {
+        fx.data = patient;
+        return fx;
+      })
+      .routePatientByAction(fx => {
+        fx.data = patient;
+        return fx;
+      })
+      .routePatientInteractions(fx => {
+        fx.data = [...splitRows, ...textingRows, unknownTexting, ...linkedRows];
+        fx.included = [...splitTexts, ...linked, author, staff, teamless, textAction, textFlow, otherFlow];
+        return fx;
+      })
+      .routeAction(fx => {
+        fx.data = textAction;
+        return fx;
+      })
+      .routeFlow(fx => {
+        fx.data = textFlow;
+        return fx;
+      })
+      .routeFlowActions()
+      .routePatientByFlow(fx => {
+        fx.data = patient;
+        return fx;
+      })
+      .routeFlowActivity()
+      .visit(`/patient/${ patient.id }/interactions/${ linkedRows[1].id }`);
+
+    cy
+      .wait('@routePatientInteractions')
+      .itsUrl()
+      .its('search')
+      .should('contain', 'include=action.flow,flow,message.author,clinician');
+
+    cy
+      .get('.patient-interactions-texting')
+      .should($lines => {
+        expect($lines.toArray().map(line => line.textContent.replace(/\s+/g, ' ').trim())).to.deep.equal([
+          `${ patientName } was removed from Do Not Contact • 9:49 AM`,
+          `${ patientName } opted out of texts to (615) 555-0111 by texting STOP • 9:51 AM`,
+          `${ patientName } opted in to texts to (615) 555-0190 by texting START • 9:53 AM`,
+          'Sam Rivera (Coordinator) turned off texts to (615) 555-0111 • 9:54 AM',
+          'Sam Rivera (Coordinator) turned on texts to (615) 555-0111 • 9:55 AM',
+          `${ patientName }'s opt-out of texts to (615) 555-0111 was imported from Phamily • 9:56 AM`,
+          `${ patientName }'s opt-in to texts to (615) 555-0111 was imported from Phamily • 9:57 AM`,
+          'Alex Kim turned off texts to (615) 555-0111 • 9:58 AM',
+          'Sam Rivera (Coordinator) set Do Not Contact, which turned off texts to (615) 555-0111 • 10:20 AM',
+          'Sam Rivera (Coordinator) set Do Not Contact • 10:21 AM',
+          'Sam Rivera (Coordinator) turned off Do Not Contact • 10:22 AM',
+          'Alex Kim turned off Do Not Contact • 10:23 AM',
+          `${ patientName } was set to Do Not Contact, which turned off texts to (615) 555-0111 • 10:24 AM`,
+        ]);
+      });
+
+    cy
+      .contains('.patient-interactions-texting', 'by texting STOP')
+      .find('strong')
+      .should('have.text', patientName);
+
+    cy
+      .contains('.patient-interactions-texting', 'turned off texts')
+      .find('strong')
+      .should('have.text', 'Sam Rivera');
+
+    cy
+      .get(`.patient-interactions time[datetime="${ unknownTexting.attributes.occurred_at }"]`)
+      .should('not.exist');
+
+    cy
+      .get('.patient-interactions-texting')
+      .find('button')
+      .should('not.exist');
+
+    cy
+      .contains('.messaging-card', 'Text before a texting change.')
+      .should('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Text after a texting change.')
+      .should('not.have.class', 'messaging-card--continuation');
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('have.class', 'messaging-card--continues')
+      .and('not.have.class', 'messaging-card--continuation')
+      .find('.messaging-card__sender')
+      .should('contain', 'Jessica Davenport')
+      .and('contain', 'via SMS');
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Message Sep 25');
+
+    cy
+      .contains('.patient-interactions__message', 'Linked follow-up text.')
+      .should('have.class', 'is-selected')
+      .find('.messaging-card')
+      .should('have.class', 'messaging-card--selected')
+      .and('have.class', 'messaging-card--continuation')
+      .and('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('have.class', 'messaging-card--selected');
+
+    cy
+      .contains('.messaging-card', 'Linked patient reply.')
+      .should('not.have.class', 'messaging-card--selected')
+      .and('not.have.class', 'messaging-card--continuation')
+      .find('.messaging-card__sender strong')
+      .should('have.text', patientName);
+
+    cy
+      .contains('.messaging-card', 'Linked auto-reply.')
+      .should('have.class', 'messaging-card--auto-reply')
+      .and('not.have.class', 'messaging-card--continuation')
+      .and('not.have.class', 'messaging-card--continues');
+
+    cy
+      .contains('.messaging-card', 'Linked failed text.')
+      .should('contain', 'Not delivered')
+      .and('not.have.class', 'messaging-card--continues')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190. Patient opted out of texts.');
+
+    cy
+      .contains('.messaging-card', 'Linked unsent text.')
+      .should('contain', 'Not delivered')
+      .find('.messaging-card__error')
+      .should('have.text', 'Texting for this patient is turned off.');
+
+    cy
+      .contains('.messaging-card', 'Linked scheduled text.')
+      .should('have.class', 'messaging-card--scheduled')
+      .and('not.have.class', 'messaging-card--continuation')
+      .and('contain', 'Scheduled');
+
+    cy
+      .contains('.messaging-card', 'Other flow text.')
+      .should('not.have.class', 'messaging-card--continuation')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Discharge Follow-up');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .find('.js-show-more')
+      .click();
+
+    cy
+      .sendWs({
+        category: 'MetadataUpdated',
+        resource: { type: 'interactions', id: linkedRows[1].id },
+        payload: { patient: { type: 'patients', id: patient.id }, attributes: { metadata: { message_id: linked[1].id, failed_at: '2026-09-25T10:05:00Z', failure_reason: { code: 'RECIPIENT_NOT_REACHABLE' } } } },
+      });
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .should('have.class', 'messaging-card--continuation')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190. This number can\'t receive texts.');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .find('.js-show-more')
+      .should('not.exist');
+
+    cy
+      .sendWs({
+        category: 'StateChanged',
+        resource: { type: 'messages', id: linked[0].id },
+        payload: {
+          patient: { type: 'patients', id: patient.id },
+          actions: linked[0].relationships.actions.data,
+          author: getRelationship(author).data,
+          attributes: { ...linked[0].attributes, status: 'failed', failed_at: '2026-09-25T10:05:00Z' },
+        },
+      });
+
+    // The text carries no reason, so a failure without one on the interaction is generic.
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .should('not.have.class', 'messaging-card--continues')
+      .find('.messaging-card__error')
+      .should('have.text', 'Not delivered to (615) 555-0190.');
+
+    cy
+      .contains('.messaging-card', 'Linked follow-up text.')
+      .should('not.have.class', 'messaging-card--continuation');
+
+    cy
+      .get('.patient-interactions-preview__sender')
+      .should($senders => {
+        expect($senders.toArray().map(sender => sender.textContent.trim())).to.include.members(['Jessica Davenport', '+16155550190']);
+      });
+
+    cy
+      .contains('.messaging-card', 'Linked flow text.')
+      .find('.js-work .messaging-card__link-text')
+      .should('have.text', 'Welcome Home Outreach')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ patient.id }/flow/${ textFlow.id }`);
+
+    cy
+      .go('back');
+
+    cy
+      .contains('.messaging-card', 'Linked outbound text.')
+      .find('.js-work')
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', `/one/patient/${ patient.id }/action/${ textAction.id }`);
+
+    cy
+      .go('back');
+
+    cy
+      .get('.patient-interactions[aria-busy="false"]')
+      .find('.patient-interactions-texting')
+      .should('have.length', textingRows.length);
+
+    cy
+      .get('.patient-interactions__filters [data-filter="messages"]')
+      .click();
+
+    cy
+      .get('.patient-interactions[aria-busy="false"]')
+      .find('.patient-interactions-texting')
+      .should('not.exist');
   });
 
   specify('limits anchored one-item pages with included and filtered-out pivots', function() {
@@ -321,7 +639,7 @@ context('patient interactions', function() {
       .window()
       .then(win => {
         foreignDelivered = observeInteractionMessage(win, foreign.id, fixtures);
-        previewReads = countReads(3);
+        previewReads = countReads(10);
         rows[25].attributes.metadata.note = 'Newer server note';
         rows[49].attributes.metadata.clinician_name = 'Newer server sender';
       });
@@ -337,13 +655,13 @@ context('patient interactions', function() {
       .then(() => foreignDelivered);
 
     cy
-      .then(() => Promise.all(filter(requestCompletions, completion => new URL(completion.requestUrl, 'http://localhost').searchParams.get('page[limit]') === '3')));
+      .then(() => Promise.all(filter(requestCompletions, completion => new URL(completion.requestUrl, 'http://localhost').searchParams.get('page[limit]') === '10')));
 
     cy
       .get('.patient-interactions-preview__sender')
       .then($senders => {
         const senders = $senders.text();
-        const reads = countReads(3);
+        const reads = countReads(10);
         const assertUnchanged = () => {
           expect(senders, 'another patient cannot refresh this preview').to.contain('Guard sender 49');
           expect(senders).not.to.contain('Newer server sender');
@@ -707,7 +1025,7 @@ context('patient interactions', function() {
       });
 
     cy.then(() => rows.push(added));
-    send('ResourceCreated', added, { channel: 'sms', direction: 'inbound', metadata: added.attributes.metadata });
+    send('ResourceCreated', added, { channel: 'message', direction: 'inbound', metadata: added.attributes.metadata });
 
     cy
       .get('.patient-interactions-preview__sender')
@@ -2302,7 +2620,7 @@ context('patient interactions', function() {
     }));
 
     const emptyMessage = getInteraction({
-      attributes: { channel: 'sms', occurred_at: '2026-09-24T10:59:00Z', metadata: { note: null } },
+      attributes: { channel: 'message', occurred_at: '2026-09-24T10:59:00Z', metadata: { note: null } },
       relationships: { action: getRelationship(action) },
     });
     const emptyVisit = getInteraction({
@@ -2543,7 +2861,7 @@ context('patient interactions', function() {
 
     const otherAction = getAction({ attributes: { name: 'SMS Outreach' }, relationships: { patient: getRelationship(patient), flow: getRelationship(flow) } });
     const groupedActions = { 6: action, 7: otherAction, 8: otherAction };
-    const grouped = map(['sms', 'sms', 'voice', 'sms', 'sms', 'sms', 'sms', 'sms', 'sms', 'sms', 'sms'], (channel, index) => {
+    const grouped = map(['message', 'message', 'voice', 'message', 'message', 'message', 'message', 'message', 'message', 'message', 'message'], (channel, index) => {
       const interaction = getInteraction({
         attributes: {
           channel,
@@ -2680,7 +2998,7 @@ context('patient interactions', function() {
           metadata: {
             message: `Follow-up message ${ index }`,
           },
-          occurred_at: new Date(Date.UTC(2026, 4, Math.max(4, 1 + index), index < 4 ? index : 0)).toISOString(),
+          occurred_at: new Date(Date.UTC(2026, 4, Math.max(4, 1 + index), 12 + (index < 4 ? index : 0))).toISOString(),
         },
       });
       // The oldest page boundary cuts through a day containing four entries.
@@ -3003,7 +3321,7 @@ context('patient interactions', function() {
       attributes: { channel: 'voicemail', direction: 'outbound', metadata: { clinician_name: null, note: 'Voicemail left by organization.' } },
     });
     const inboundMessage = getInteraction({
-      attributes: { channel: 'sms', direction: 'inbound', metadata: { from: '+16155550101', clinician_name: 'Ignored Clinician', note: 'Inbound message with sender.' } },
+      attributes: { channel: 'message', direction: 'inbound', metadata: { from: '+16155550101', clinician_name: 'Ignored Clinician', note: 'Inbound message with sender.' } },
     });
     const clinicianInboundVoicemail = getInteraction({
       attributes: { channel: 'voicemail', direction: 'inbound', metadata: { clinician_name: 'Mark Ott', note: 'Inbound voicemail with clinician.' } },
@@ -3319,7 +3637,7 @@ context('patient interactions', function() {
     });
     const sameDay = getInteraction({
       attributes: {
-        channel: 'sms',
+        channel: 'message',
         direction: 'inbound',
         metadata: {
           body: 'I can come in tomorrow morning.',
@@ -3485,7 +3803,7 @@ context('patient interactions', function() {
       });
 
     cy
-      .get('.patient-interactions-preview__item--sms .patient-interactions-preview__sender')
+      .get('.patient-interactions-preview__item--message .patient-interactions-preview__sender')
       .should('have.text', 'Cypress Clinic');
 
     cy
@@ -3527,7 +3845,7 @@ context('patient interactions', function() {
       .wait('@previewInteractions')
       .its('request.url')
       .then(url => {
-        expect(new URL(url).searchParams.get('page[limit]')).to.equal('3');
+        expect(new URL(url).searchParams.get('page[limit]')).to.equal('10');
       });
 
     cy
@@ -3645,7 +3963,7 @@ context('patient interactions', function() {
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (!query.has('filter[channel]') || query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || targetFilter.started) return;
+        if (!query.has('filter[channel]') || query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || targetFilter.started) return;
         return targetFilter.reply(req, { data: [interaction, previousDay], included: [action] });
       });
 
@@ -4050,7 +4368,7 @@ context('patient interactions', function() {
       .and('not.contain', 'SMS-only content');
 
     cy
-      .get('.patient-action__activity .patient-interactions__item--sms')
+      .get('.patient-action__activity .patient-interactions__item--message')
       .should('contain', 'Cypress Clinic')
       .find('.patient-interactions__activity-description strong')
       .should('have.text', 'Cypress Clinic');
@@ -4191,7 +4509,7 @@ context('patient interactions', function() {
 
     const carePlanMessage = getInteraction({
       attributes: {
-        channel: 'sms',
+        channel: 'message',
         metadata: {
           message: 'Your care plan is available in the patient portal.',
         },
@@ -4233,7 +4551,7 @@ context('patient interactions', function() {
       .wait('@carePlanMessages')
       .its('request.url')
       .then(url => {
-        expect(new URL(url).searchParams.get('filter[channel]').split(',')).to.have.members(['sms', 'email', 'mail', 'fax', 'portal']);
+        expect(new URL(url).searchParams.get('filter[channel]').split(',')).to.have.members(['message', 'email', 'mail', 'fax', 'portal']);
       });
 
     cy
@@ -4269,7 +4587,7 @@ context('patient interactions', function() {
       })
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || dateFilter.started) return;
+        if (query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || dateFilter.started) return;
         return dateFilter.reply(req, { data: [] });
       });
 
@@ -4334,7 +4652,7 @@ context('patient interactions', function() {
       })
       .intercept('GET', '/api/patients/*/interactions*', req => {
         const query = new URL(req.url).searchParams;
-        if (query.get('page[limit]') === '3' || query.has('page[before]') || query.has('page[after]') || dateIntent.started) return;
+        if (query.get('page[limit]') === '10' || query.has('page[before]') || query.has('page[after]') || dateIntent.started) return;
         return dateIntent.reply(req, { data: [] });
       });
 
@@ -4393,7 +4711,7 @@ context('patient interactions', function() {
 
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
-        if (new URL(req.url).searchParams.get('page[limit]') === '3') {
+        if (new URL(req.url).searchParams.get('page[limit]') === '10') {
           req.reply({ body: { data: [interaction], included: [action] } });
           return;
         }
@@ -4453,7 +4771,7 @@ context('patient interactions', function() {
 
     cy
       .intercept('GET', '/api/patients/*/interactions*', req => {
-        if (new URL(req.url).searchParams.get('page[limit]') === '3') {
+        if (new URL(req.url).searchParams.get('page[limit]') === '10') {
           req.reply({ body: { data: [carePlanMessage] } });
           return;
         }

@@ -24,9 +24,13 @@ import './form-responses';
 
 import './interactions';
 
+import './messages';
+
 import './panels';
 
 import './patient-fields';
+
+import './patient-phones';
 
 import './patients';
 

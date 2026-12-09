@@ -156,6 +156,12 @@ const _Model = BaseModel.extend({
   commentCount() {
     return this.getComments().length;
   },
+  canHaveMessages() {
+    return this.hasTag('message');
+  },
+  messageCount() {
+    return this.get('_messages')?.total;
+  },
   hasAllowedUploads() {
     const programAction = this.getProgramAction();
 

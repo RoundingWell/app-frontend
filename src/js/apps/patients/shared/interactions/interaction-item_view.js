@@ -4,7 +4,9 @@ import { Radio, View } from 'marionette';
 
 import i18n from 'js/i18n';
 
-import { getInteractionIcon, getInteractionChannelLabel, hasInteractionChannelHeading, getInteractionSummary, getInteractionDescription, getInteractionViaLabel, hasInteractionCardContent } from './display';
+import { isScheduled } from 'js/apps/patients/shared/messaging/message-display';
+
+import { getDeliveryFailure, getInteractionIcon, getInteractionChannelLabel, hasInteractionChannelHeading, getInteractionSummary, getInteractionDescription, getInteractionViaLabel, hasInteractionCardContent } from './display';
 import InteractionItemTemplate from './interaction-item.hbs';
 
 import './interaction-item.scss';
@@ -62,6 +64,11 @@ const InteractionItemView = View.extend({
     }
     Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id);
   },
+  // Only Activity shows a text here; the Interactions page shows texts as message cards.
+  isScheduledText() {
+    const message = this.model.getMessage();
+    return !!this.getOption('activity') && !!message && isScheduled(message);
+  },
   hasCollapsibleNote(summary) {
     return this.model.getChannelGroup() === 'calls' && !this.getOption('activity') && summary?.length > 900;
   },
@@ -97,6 +104,8 @@ const InteractionItemView = View.extend({
       noteId: `interaction-note-${ this.cid }`,
       timeFormat: this.getOption('activity') ? 'AT_TIME' : 'TIME',
       workName: this.getWorkLink(),
+      deliveryFailure: getDeliveryFailure(this.model),
+      isScheduled: this.isScheduledText(),
     };
   },
   getAppointmentDate(timestamp, timezone) {
@@ -120,6 +129,7 @@ const InteractionItemView = View.extend({
     return this.model.id === this.getState().get('interactionId');
   },
   onRender() {
+    this.el.classList.toggle('patient-interactions__item--scheduled', this.isScheduledText());
     this.updateSelection();
   },
   updateSelection() {

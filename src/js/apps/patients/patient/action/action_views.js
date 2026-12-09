@@ -70,11 +70,18 @@ const MenuView = View.extend({
 });
 
 const LayoutView = View.extend({
-  className: 'patient__content patient__content--scroll patient-detail-page patient-action flex-region',
+  className() {
+    const className = 'patient__content patient__content--scroll patient-detail-page patient-action flex-region';
+
+    return this.getOption('hasStickyHeader') ? `${ className } patient-action--sticky-header` : className;
+  },
   attributes: {
     'data-form-viewport-scroll-container': '',
   },
   template: LayoutTemplate,
+  ui: {
+    header: '.js-header',
+  },
   regions: {
     menu: {
       el: '[data-menu-region]',
@@ -89,10 +96,29 @@ const LayoutView = View.extend({
       el: '[data-activity-region]',
       regionClass: FocusablePreloadRegion,
     },
+    messages: {
+      el: '[data-messages-region]',
+      regionClass: FocusablePreloadRegion,
+    },
     attachments: {
       el: '[data-attachments-region]',
       regionClass: FocusablePreloadRegion,
     },
+  },
+  onAttach() {
+    if (!this.getOption('hasStickyHeader')) return;
+
+    this.headerObserver = new ResizeObserver(() => this.updateHeaderHeight());
+    this.headerObserver.observe(this.getUI('header')[0]);
+    this.updateHeaderHeight();
+  },
+  onBeforeDetach() {
+    this.headerObserver?.disconnect();
+  },
+  // Sections and the messages header use this height to stay below the sticky header.
+  updateHeaderHeight() {
+    const height = this.getUI('header')[0].getBoundingClientRect().height;
+    this.el.style.setProperty('--patient-action-header-height', `${ height }px`);
   },
   getViewportElement() {
     return this.el;

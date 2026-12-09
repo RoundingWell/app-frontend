@@ -68,6 +68,13 @@
   padding: 12px 16px;
 }
 
+// Same as a scheduled message card (`messaging-card--scheduled`).
+.patient-interactions__item--scheduled .patient-interactions__card {
+  background: transparent;
+  border: 1px dashed color(blue);
+  box-shadow: none;
+}
+
 .patient-interactions__item--continues {
   padding-bottom: 0;
 
@@ -236,4 +243,10 @@
 .patient-interactions__summary--collapsible:focus-visible {
   outline: 2px solid #{color(blue)};
   outline-offset: 2px;
+}
+
+.patient-interactions__send-error {
+  color: color(red);
+  font-size: 12px;
+  margin: 4px 0 0;
 }

@@ -1,0 +1,26 @@
+.patient-interactions-texting {
+  color: var(--color-text-secondary);
+  display: flex;
+  font-size: 12px;
+  gap: 8px;
+  line-height: 16px;
+  padding-bottom: 16px;
+}
+
+.patient-interactions-texting__marker {
+  display: flex;
+  flex: 0 0 32px;
+  height: 16px;
+  justify-content: center;
+}
+
+.patient-interactions-texting__text {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+}
