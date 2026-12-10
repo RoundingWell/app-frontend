@@ -1,5 +1,5 @@
 import Backbone from 'backbone';
-import { contains, each, groupBy, map, some } from 'underscore';
+import { contains, each, groupBy, last, map, some } from 'underscore';
 import dayjs from 'dayjs';
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View, CollectionView } from 'marionette';
@@ -14,6 +14,7 @@ import Tooltip from 'js/components/tooltip';
 
 import InteractionItemView from 'js/apps/patients/shared/interactions/interaction-item_view';
 import { getCardMessage, getDeliveryFailure, hasInteractionCardContent } from 'js/apps/patients/shared/interactions/display';
+import { updateCardGroups } from 'js/apps/patients/shared/messaging/card-groups';
 import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
 
 import InteractionMessageView from './interaction-message_view';
@@ -84,21 +85,10 @@ const InteractionsDayListView = CollectionView.extend({
   updateGrouping() {
     const patient = Radio.request('entities', 'patients:model', this.getOption('patientId'));
     const interactionId = this.getState().get('interactionId');
-    let group = [];
-    this.children.each(view => {
-      const index = this.collection.indexOf(view.model);
-      const continues = canGroupInteractions(view.model, this.collection.at(index + 1), patient);
-      view.setGrouping(
-        index > 0 && canGroupInteractions(this.collection.at(index - 1), view.model, patient),
-        continues,
-      );
-      group.push(view);
-      if (continues) return;
-      if (getCardMessage(view.model)) {
-        const isSelected = some(group, item => item.model.id === interactionId);
-        each(group, item => item.setCardSelected(isSelected));
-      }
-      group = [];
+    updateCardGroups(this, (left, right) => canGroupInteractions(left, right, patient), group => {
+      if (!getCardMessage(last(group).model)) return;
+      const isSelected = some(group, item => item.model.id === interactionId);
+      each(group, item => item.setCardSelected(isSelected));
     });
   },
 });
