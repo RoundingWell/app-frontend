@@ -1,0 +1,19 @@
+src/js/apps/patients/patient/interactions/interactions.e2e.cy.js
+  h_0f06c286dda36f 154-158,224-228
+src/js/apps/patients/patient/action/messages/messages.e2e.cy.js
+  h_0f06c286dda36f 807-841,862-864,1294-1297,1299-1305,1331-1333,1335-1337,1339-1342,1351-1353,1355-1357,1359-1364,1481-1522
+  h_0f06c286dda36f 842-861,1259,1265,1277,1293,1298,1306-1309,1334,1338,1343-1350,1354,1358,1365-1369
+src/js/entities-service/messages.js
+  h_0f06c286dda36f 2,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2b22a3d8e06857b3c0b4b5051c2ed1084b057759",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
