@@ -8,8 +8,6 @@ import 'scss/modules/buttons.scss';
 
 import { prefersReducedMotion } from 'js/utils/accessibility/reduced-motion';
 
-import i18n from 'js/i18n';
-
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import ComposerView from 'js/apps/patients/shared/messaging/composer_view';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
@@ -19,8 +17,6 @@ import { canGroupMessages, isScheduled } from 'js/apps/patients/shared/messaging
 import LayoutTemplate from './layout.hbs';
 
 import './messages.scss';
-
-const intl = i18n.patients.patient.action.messages.messagesViews;
 
 const DayMessagesView = CollectionView.extend({
   tagName: 'ol',
@@ -103,6 +99,39 @@ const DayListView = CollectionView.extend({
   },
 });
 
+const MessagesPagingView = View.extend({
+  template: hbs`
+    {{#if hasOlder}}<button class="button button--text messaging-history__older js-older" type="button"{{#if isLoading}} disabled{{/if}}>{{ @intl.patients.patient.action.messages.messagesViews.older }}</button>{{/if}}
+    {{#if isBeginning}}<p class="messaging-history__beginning js-beginning">{{formatMessage (intlGet "patients.patient.action.messages.messagesViews.beginning") name=patientName}}</p>{{/if}}
+    <p class="messaging-history__status" role="status">{{#if hasError}}{{ @intl.patients.patient.action.messages.messagesViews.olderError }}{{else if isEmpty}}{{ @intl.patients.patient.action.messages.messagesViews.empty }}{{/if}}</p>
+  `,
+  ui: {
+    older: '.js-older',
+  },
+  triggers: {
+    'click @ui.older': 'click:older',
+  },
+  createState() {
+    return new Backbone.Model({ hasOlder: false, isEmpty: false, isLoading: false, hasError: false });
+  },
+  stateEvents: {
+    change: 'render',
+  },
+  templateContext() {
+    const { hasOlder, isEmpty, isLoading, hasError } = this.getState().attributes;
+    const patient = this.getOption('patient');
+
+    return {
+      hasOlder,
+      isEmpty,
+      isLoading,
+      hasError,
+      isBeginning: !hasOlder && !isEmpty,
+      patientName: `${ patient.get('first_name') } ${ patient.get('last_name') }`,
+    };
+  },
+});
+
 const MessagesErrorView = View.extend({
   className: 'messaging-history',
   template: hbs`<p class="messaging-history__status messaging-history__status--error">{{ @intl.patients.patient.action.messages.messagesViews.error }}</p>`,
@@ -118,19 +147,17 @@ const MessagesView = View.extend({
     },
     composer: '[data-composer-region]',
     currentDate: '[data-current-date-region]',
+    paging: '[data-paging-region]',
   },
   ui: {
     header: '.js-header',
-    older: '.js-older',
-    beginning: '.js-beginning',
-    status: '.js-status',
     interactions: '.js-interactions',
   },
   triggers: {
-    'click @ui.older': 'click:older',
     'click @ui.interactions': 'click:interactions',
   },
   childViewTriggers: {
+    'click:older': 'click:older',
     'send:message': 'send:message',
     'select:date': 'select:date',
   },
@@ -190,6 +217,10 @@ const MessagesView = View.extend({
       stateOptions: { isVisible: false },
     }));
 
+    this.showChildView('paging', new MessagesPagingView({
+      patient: this.getOption('patient'),
+    }));
+
     this.showChildView('days', new DayListView({
       collection: this.days,
       patient: this.getOption('patient'),
@@ -233,18 +264,13 @@ const MessagesView = View.extend({
 
     this.updateCurrentDate();
 
-    this.getUI('older')[0].hidden = !hasOlder;
-    this.getUI('older')[0].disabled = false;
-    this.getUI('beginning')[0].hidden = hasOlder || !shown.length;
-    this.getUI('status')[0].textContent = shown.length ? '' : intl.empty;
+    this.getChildView('paging').getState().set({ hasOlder, isEmpty: !shown.length, isLoading: false, hasError: false });
   },
   showOlderError() {
-    this.getUI('older')[0].disabled = false;
-    this.getUI('status')[0].textContent = intl.olderError;
+    this.getChildView('paging').getState().set({ isLoading: false, hasError: true });
   },
   showOlderLoading() {
-    this.getUI('older')[0].disabled = true;
-    this.getUI('status')[0].textContent = '';
+    this.getChildView('paging').getState().set({ isLoading: true, hasError: false });
   },
 });
 
