@@ -8,6 +8,7 @@ import 'scss/modules/progress-bar.scss';
 import 'scss/modules/card-list.scss';
 import 'scss/modules/skeleton.scss';
 
+import { prefersReducedMotion } from 'js/utils/accessibility/reduced-motion';
 import { alphaSort } from 'js/utils/sorting';
 import stopEventPropagation from 'js/utils/stop-event-propagation';
 
@@ -30,7 +31,6 @@ import 'js/apps/patients/shared/patient-pages.scss';
 
 import './workflow-page.scss';
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const OpenEmptyView = View.extend({
   className: 'card-list__empty',
   attributes: {
@@ -386,7 +386,7 @@ const LayoutView = View.extend({
     Radio.trigger('event-router', 'patient:workflow', this.model.id);
   },
   onRender() {
-    if (this.getOption('status') === 'done' || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
+    if (this.getOption('status') === 'done' || prefersReducedMotion()) return;
 
     this.listenToOnce(this.getRegion('content'), 'before:empty', this.stopLoadingAnimation);
     this.loadingAnimation = animate(this.ui.loading[0], {

@@ -1,10 +1,11 @@
 import { Radio, Behavior } from 'marionette';
 
+import { prefersReducedMotion } from 'js/utils/accessibility/reduced-motion';
+
 const FRAME_BOTTOM_OVERFLOW = 8;
 const FRAME_MIN_HEIGHT = 320;
 const FRAME_TOP_GAP = 16;
 const HEIGHT_JITTER = 2;
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const userActivityCh = Radio.channel('user-activity');
 
 export default Behavior.extend({
@@ -139,7 +140,7 @@ export default Behavior.extend({
       - FRAME_TOP_GAP;
 
     this.viewportView.scrollViewportTo({
-      behavior: window.matchMedia?.(REDUCED_MOTION_QUERY)?.matches ? 'auto' : 'smooth',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       top: Math.max(0, targetTop),
     });
   },
