@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { contains, isEmpty, pick, reject, some } from 'underscore';
+import { contains, pick, reject, some } from 'underscore';
 
 import { getUrl } from 'js/base/fetch';
 import BaseEntity from 'js/base/entity-service';
@@ -21,9 +21,7 @@ const Entity = BaseEntity.extend({
     'fetch:messages:window:at': 'fetchWindowAt',
   },
   fetchByPatient({ patientId, before, at, limit }, options) {
-    const data = { include: 'actions,author' };
-    const page = pick({ before, at, limit }, Boolean);
-    if (!isEmpty(page)) data.page = page;
+    const data = { include: 'actions,author', page: { ...pick({ before, at }, Boolean), limit } };
     const url = getUrl(`/api/patients/${ patientId }/messages`, data);
 
     return this.fetchCollection({ ...options, url });
