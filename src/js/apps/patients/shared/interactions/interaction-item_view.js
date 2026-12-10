@@ -64,10 +64,9 @@ const InteractionItemView = View.extend({
     }
     Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id);
   },
-  // Only Activity shows a text here; the Interactions page shows texts as message cards.
   isScheduledText() {
     const message = this.model.getMessage();
-    return !!this.getOption('activity') && !!message && isScheduled(message);
+    return !!message && isScheduled(message);
   },
   hasCollapsibleNote(summary) {
     return this.model.getChannelGroup() === 'calls' && !this.getOption('activity') && summary?.length > 900;
