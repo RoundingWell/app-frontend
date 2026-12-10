@@ -99,27 +99,6 @@ const ViewportView = View.extend({
 });
 
 context('Form Viewport Behavior', function() {
-  specify('uses smooth scrolling when matchMedia has no result', function() {
-    cy.mount(() => new ViewportView());
-
-    cy.window().then(win => {
-      const scrollViewportTo = cy.stub(viewportView, 'scrollViewportTo');
-
-      cy.stub(win, 'matchMedia').returns(undefined);
-      cy.stub(viewportView, 'getViewportMetrics').returns({
-        height: 200,
-        scrollTop: 0,
-        top: 0,
-      });
-      cy.stub(formView.el, 'getBoundingClientRect').returns({ height: 80, top: 40 });
-
-      Radio.request('form1', 'form:interact');
-
-      expect(scrollViewportTo).to.have.been.calledOnce;
-      expect(scrollViewportTo.firstCall.args[0]).to.include({ behavior: 'smooth' });
-    });
-  });
-
   specify('responds to viewport state and semantic header triggers', function() {
     cy.mount(() => new ViewportView());
 

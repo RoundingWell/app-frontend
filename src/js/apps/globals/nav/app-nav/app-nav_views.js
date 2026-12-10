@@ -2,6 +2,8 @@ import { animate, cubicBezier } from 'animejs';
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View, CollectionView } from 'marionette';
 
+import { prefersReducedMotion } from 'js/utils/accessibility/reduced-motion';
+
 import intl from 'js/i18n';
 
 import Droplist from 'js/components/droplist';
@@ -239,7 +241,7 @@ const AppNavView = View.extend({
     const width = this.el.getBoundingClientRect().width;
     const announcementOpacity = this.el.style.getPropertyValue('--app-nav-announcement-opacity');
     this.finishHoverMotion();
-    if (!this._animateHover || !this.model.get('isMinimized') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!this._animateHover || !this.model.get('isMinimized') || prefersReducedMotion()) return;
 
     const opening = this.model.get('isFullNavVisible');
     const targetOpacity = Number(opening);

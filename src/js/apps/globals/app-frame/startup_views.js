@@ -5,6 +5,8 @@ import { View } from 'marionette';
 import 'scss/modules/ambient-glow.scss';
 import 'scss/modules/buttons.scss';
 
+import { prefersReducedMotion } from 'js/utils/accessibility/reduced-motion';
+
 import StartupTemplate from './startup.hbs';
 
 import './startup-visual.scss';
@@ -52,7 +54,7 @@ const StartupView = View.extend({
     this.initialAnimations = null;
   },
   dismiss() {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (prefersReducedMotion()) {
       this.destroy();
       return;
     }
