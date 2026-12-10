@@ -13,6 +13,7 @@ import i18n from 'js/i18n';
 import InteractionDateControlView from 'js/apps/patients/shared/interactions/date-control_view';
 import ComposerView from 'js/apps/patients/shared/messaging/composer_view';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
+import { updateCardGroups } from 'js/apps/patients/shared/messaging/card-groups';
 import { canGroupMessages, isScheduled } from 'js/apps/patients/shared/messaging/message-display';
 
 import LayoutTemplate from './layout.hbs';
@@ -33,22 +34,10 @@ const DayMessagesView = CollectionView.extend({
   },
   updateGrouping() {
     const patient = this.getOption('patient');
-    let group = [];
 
-    this.children.each(view => {
-      const index = this.collection.indexOf(view.model);
-      const continues = canGroupMessages(view.model, this.collection.at(index + 1), patient);
-
-      view.setGrouping(
-        index > 0 && canGroupMessages(this.collection.at(index - 1), view.model, patient),
-        continues,
-      );
-      group.push(view);
-      if (continues) return;
-
+    updateCardGroups(this, (left, right) => canGroupMessages(left, right, patient), group => {
       const isSelected = some(group, card => card.model === this.selectedMessage);
       each(group, card => card.setSelected(isSelected));
-      group = [];
     });
   },
   selectMessage(message) {
