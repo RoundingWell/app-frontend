@@ -1,0 +1,20 @@
+src/js/apps/patients/patient/action/messages/messages_app.js
+  h_0f06c286dda36f 114
+src/js/apps/patients/shared/messaging/message-card_view.js
+  h_0f06c286dda36f 89-92,97,101-103,107-113
+src/js/apps/patients/shared/widgets/message-patient/message-patient_app.js
+  h_0f06c286dda36f 62-65
+src/js/apps/patients/shared/widgets/message-patient/message-patient_views.js
+  h_0f06c286dda36f 26-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cef1d0c778a31c161914af5937048c323f8490f6",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
