@@ -56,10 +56,10 @@
   gap: 16px;
   justify-content: space-between;
   margin-bottom: 4px;
+}
 
-  strong {
-    font-weight: 600;
-  }
+.messaging-card__sender-name {
+  font-weight: 600;
 }
 
 .messaging-card__meta {

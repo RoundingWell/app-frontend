@@ -35,10 +35,11 @@
   gap: 0 16px;
   justify-content: space-between;
   padding: 12px 16px;
+}
 
-  strong {
-    font-weight: 600;
-  }
+.messaging-composer__heading,
+.messaging-composer__recipient {
+  font-weight: 600;
 }
 
 .messaging-composer__field {
