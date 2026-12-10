@@ -76,38 +76,36 @@
 
 .messaging-card--continues {
   padding-bottom: 0;
-
-  .messaging-card__bubble {
-    border-bottom: 0;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    box-shadow: none;
-  }
 }
 
-.messaging-card--continuation {
-  .messaging-card__marker {
-    visibility: hidden;
-  }
+.messaging-card--continues .messaging-card__bubble {
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
 
-  .messaging-card__link {
-    display: none;
-  }
+.messaging-card--continuation .messaging-card__marker {
+  visibility: hidden;
+}
 
-  .messaging-card__headline {
-    background: var(--color-surface);
-    border: 0.5px solid var(--color-border-subtle);
-    border-bottom: 0;
-    border-top-color: var(--color-divider);
-    margin: 0;
-    padding: 12px 16px 0;
-  }
+.messaging-card--continuation .messaging-card__link {
+  display: none;
+}
 
-  .messaging-card__bubble {
-    border-top: 0;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-  }
+.messaging-card--continuation .messaging-card__headline {
+  background: var(--color-surface);
+  border: 0.5px solid var(--color-border-subtle);
+  border-bottom: 0;
+  border-top-color: var(--color-divider);
+  margin: 0;
+  padding: 12px 16px 0;
+}
+
+.messaging-card--continuation .messaging-card__bubble {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .messaging-card--scheduled .messaging-card__bubble {
@@ -119,27 +117,27 @@
 .messaging-card--auto-reply {
   font-size: 12px;
   line-height: 16px;
+}
 
-  .messaging-card__marker {
-    background: none;
-    color: var(--color-text-secondary);
-    height: 16px;
-  }
+.messaging-card--auto-reply .messaging-card__marker {
+  background: none;
+  color: var(--color-text-secondary);
+  height: 16px;
+}
 
-  .messaging-card__icon {
-    font-size: 12px;
-  }
+.messaging-card--auto-reply .messaging-card__icon {
+  font-size: 12px;
+}
 
-  .messaging-card__headline {
-    margin-bottom: 0;
-  }
+.messaging-card--auto-reply .messaging-card__headline {
+  margin-bottom: 0;
+}
 
-  .messaging-card__bubble {
-    background: none;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
-  }
+.messaging-card--auto-reply .messaging-card__bubble {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 
 .messaging-card__body {
