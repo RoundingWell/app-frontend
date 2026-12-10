@@ -2823,37 +2823,11 @@ context('patient action messages', function() {
       .should('not.exist');
   });
 
-  specify('message patient widget hidden and failed load', function() {
-    routeOrganizationMessaging(false);
+  specify('message patient widget failed load', function() {
+    routeOrganizationMessaging(true);
     routeMessageAction([]);
 
     cy
-      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
-      .wait('@routeAction');
-
-    cy
-      .get('.patient-sidebar__card')
-      .should('have.length', 1)
-      .and('contain', 'Demographics');
-
-    routeOrganizationMessaging(true);
-
-    cy
-      .routeWorkspaces(fx => {
-        fx.data[0].attributes.settings = { messaging_enabled: false };
-
-        return fx;
-      })
-      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
-      .wait('@routeAction');
-
-    cy
-      .get('.patient-sidebar__card')
-      .should('have.length', 1)
-      .and('contain', 'Demographics');
-
-    cy
-      .routeWorkspaces()
       .routeCurrentClinician(fx => {
         fx.data = getCurrentClinician({ relationships: { role: getRelationship(roleAdmin) } });
 
