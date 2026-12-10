@@ -1169,7 +1169,7 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .find('.js-beginning')
-      .should('not.be.visible');
+      .should('not.exist');
 
     cy
       .get('.messaging-composer')
@@ -1214,7 +1214,7 @@ context('patient action messages', function() {
       .get('.messaging-history')
       .should('not.contain', 'Earlier messages could not be loaded.')
       .find('.js-older')
-      .should('not.be.visible');
+      .should('not.exist');
 
     cy
       .get('.messaging-history')
@@ -2340,12 +2340,12 @@ context('patient action messages', function() {
       .get('.messaging-history')
       .should('contain', 'No messages yet.')
       .find('.js-older')
-      .should('not.be.visible');
+      .should('not.exist');
 
     cy
       .get('.messaging-history')
       .find('.js-beginning')
-      .should('not.be.visible');
+      .should('not.exist');
 
     cy
       .get('.messaging-composer')
