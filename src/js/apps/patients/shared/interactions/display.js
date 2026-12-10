@@ -10,6 +10,15 @@ const ICONS = { messages: 'paper-plane-top', appointments: 'calendar-day', visit
 const CHANNEL_LABELS = { voice: intl.call, voicemail: intl.voicemail, video: intl.videoCall, message: intl.sms };
 const CHANNEL_VIA = { message: intl.viaSms, email: intl.viaEmail, mail: intl.viaMail, fax: intl.viaFax, portal: intl.viaPortal };
 
+export function getCardMessage(model) {
+  if (model.get('channel') !== 'message') return;
+
+  const message = model.getMessage();
+  if (!message?.has('direction')) return;
+
+  return message;
+}
+
 export function getDeliveryFailure(model) {
   const metadata = model.get('metadata') || {};
   const message = model.getMessage();

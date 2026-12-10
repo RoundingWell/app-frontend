@@ -1,19 +1,10 @@
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View } from 'marionette';
 
-import { getDeliveryFailure } from 'js/apps/patients/shared/interactions/display';
+import { getCardMessage, getDeliveryFailure } from 'js/apps/patients/shared/interactions/display';
 import MessageCardView from 'js/apps/patients/shared/messaging/message-card_view';
 
 import './interaction-message.scss';
-
-export function getCardMessage(model) {
-  if (model.get('channel') !== 'message') return;
-
-  const message = model.getMessage();
-  if (!message?.has('direction')) return;
-
-  return message;
-}
 
 const InteractionMessageView = View.extend({
   tagName: 'li',

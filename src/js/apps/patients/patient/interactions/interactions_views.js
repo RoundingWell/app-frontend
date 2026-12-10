@@ -13,10 +13,10 @@ import i18n from 'js/i18n';
 import Tooltip from 'js/components/tooltip';
 
 import InteractionItemView from 'js/apps/patients/shared/interactions/interaction-item_view';
-import { getDeliveryFailure, hasInteractionCardContent } from 'js/apps/patients/shared/interactions/display';
+import { getCardMessage, getDeliveryFailure, hasInteractionCardContent } from 'js/apps/patients/shared/interactions/display';
 import { canGroupMessages } from 'js/apps/patients/shared/messaging/message-display';
 
-import InteractionMessageView, { getCardMessage } from './interaction-message_view';
+import InteractionMessageView from './interaction-message_view';
 import InteractionTextingView, { hasTextingCopy } from './interaction-texting_view';
 import ScrollEdgesBehavior from './scroll-edges_behavior';
 
