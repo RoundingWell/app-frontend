@@ -29,7 +29,7 @@ const InteractionTextingView = View.extend({
   tagName: 'li',
   className: 'patient-interactions-texting',
   template: hbs`
-    <span class="patient-interactions-texting__marker" aria-hidden="true">{{far "paper-plane-top"}}</span>
+    <span class="patient-interactions-texting__marker" aria-hidden="true">{{far "mobile" classes="patient-interactions-texting__icon"}}</span>
     <p class="patient-interactions-texting__text">
       {{formatHTMLMessage (intlGet key) patient=patient clinician=clinician team=team phone=(formatPhoneNumber phone) source=source}}
       • <time datetime="{{ timestamp }}">{{formatDateTime timestamp "TIME"}}</time>

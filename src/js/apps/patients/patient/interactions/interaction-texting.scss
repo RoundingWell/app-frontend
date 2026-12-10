@@ -8,10 +8,15 @@
 }
 
 .patient-interactions-texting__marker {
+  align-items: center;
   display: flex;
   flex: 0 0 32px;
   height: 16px;
   justify-content: center;
+}
+
+.patient-interactions-texting__icon {
+  font-size: 12px;
 }
 
 .patient-interactions-texting__text {
