@@ -402,6 +402,11 @@ context('patient interactions', function() {
       .should('have.text', patientName);
 
     cy
+      .contains('.patient-interactions-texting', 'by texting STOP')
+      .find('.patient-interactions-texting__marker use')
+      .should('have.attr', 'href', '#far-fa-mobile');
+
+    cy
       .contains('.patient-interactions-texting', 'turned off texts')
       .find('strong')
       .should('have.text', 'Sam Rivera');
