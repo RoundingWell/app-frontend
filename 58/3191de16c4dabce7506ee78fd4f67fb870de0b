@@ -1,0 +1,18 @@
+src/js/apps/globals/app-frame/close-request.component.cy.js
+  h_0f06c286dda36f 90-112
+src/js/apps/globals/app-frame/close-request.js
+  h_0f06c286dda36f 33,37-39,41,50
+src/js/behaviors/dialog-focus.js
+  h_0f06c286dda36f 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "583191de16c4dabce7506ee78fd4f67fb870de0b",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
