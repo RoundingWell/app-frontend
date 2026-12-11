@@ -163,7 +163,12 @@ context('Patient Quick Search', function() {
         });
         const search = new URL(req.url).searchParams.get('filter[search]');
 
-        req.alias = search === 'Test' ? 'supersededSearch' : 'routePatientSearch';
+        const searchAliases = {
+          Test: 'supersededSearch',
+          Testing: 'routeTestingSearch',
+          Tes: 'routeTesSearch',
+        };
+        req.alias = _.has(searchAliases, search) ? searchAliases[search] : 'routePatientSearch';
 
         if (search === 'Test' || search === 'Test 2') {
           return new Cypress.Promise(resolve => {
@@ -373,32 +378,38 @@ context('Patient Quick Search', function() {
     cy
       .get('@searchModal')
       .find('.patient-search__input')
-      .type('Tes')
-      .wait(200)
-      .type('ting')
-      .wait('@routePatientSearch')
-      .wait(100); // wait for debounce
+      .type('Testing');
+
+    cy.wait('@routeTestingSearch');
+    cy.get('@searchModal').find('.js-picklist-item').should('have.length', 10);
 
     cy
       .get('@searchModal')
       .find('.patient-search__input')
-      .type('{backspace}{backspace}{backspace}{backspace}{backspace}');
+      .type('{backspace}{backspace}{backspace}{backspace}{backspace}')
+      .should('have.value', 'Te');
+
+    cy.get('@searchModal').find('.js-picklist-item').should('have.length', 10);
 
     cy
       .get('@searchModal')
       .find('.patient-search__input')
-      .type('s')
-      .wait('@routePatientSearch');
+      .type('s');
 
+    cy.wait('@routeTesSearch');
+
+    // 'Ts' isn't contained in the last query ('Tes'), so results clear.
     cy
       .get('@searchModal')
       .find('.patient-search__input')
-      .type('{leftArrow}{backspace}{backspace}')
-      .wait(100); // wait for debounce
+      .type('{leftArrow}{backspace}')
+      .should('have.value', 'Ts');
 
     cy
       .get('@searchModal')
-      .should('contain', 'Search by');
+      .should('contain', 'Search by')
+      .find('.js-picklist-item')
+      .should('not.exist');
 
     cy.intercept({
       method: 'GET',
