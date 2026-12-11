@@ -1,0 +1,14 @@
+src/js/services/modal/modal.e2e.cy.js
+  h_0f06c286dda36f 101-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d446e92a79e18818f1b87199fbdeeece9517407d",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
