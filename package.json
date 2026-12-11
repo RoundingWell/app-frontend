@@ -135,7 +135,7 @@
     "dayjs": "^1.11.23",
     "handlebars": "^4.7.10",
     "idb": "^8.0.4",
-    "libphonenumber-js": "^1.13.17",
+    "libphonenumber-js": "^1.13.18",
     "marionette": "5.2.0",
     "morphdom": "2.7.8",
     "sortablejs": "^1.14.0",
@@ -149,6 +149,6 @@
     }
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "^4.69.1"
+    "@rollup/rollup-linux-x64-gnu": "^4.70.0"
   }
 }
