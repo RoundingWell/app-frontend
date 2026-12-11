@@ -1,0 +1,14 @@
+src/js/apps/globals/search/patient-quick-search.e2e.cy.js
+  h_0f06c286dda36f 166-171,381-384,389-392,397-399,401,405-406,410-412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d1e109df941001c7c73f83a7d8b1c98d682e6e2d",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
