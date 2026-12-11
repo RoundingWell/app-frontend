@@ -98,6 +98,9 @@ context('Modal Service', function() {
       .find('.modal__close')
       .focus();
 
+    // Let the close watcher rearm before the next independent keypress.
+    cy.window().then(win => new Cypress.Promise(resolve => win.setTimeout(resolve, 0)));
+
     cy.press(Cypress.Keyboard.Keys.ESC);
 
     cy
