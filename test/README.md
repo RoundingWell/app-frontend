@@ -17,6 +17,9 @@ CircleCI's primary runs select Chrome explicitly; nightly runs retain Chrome,
 Firefox, and Edge for both component and E2E suites. Keep assertions independent
 of Chrome-only APIs and timing. See [the runner image requirements](../.circleci/README.md#cypress-workers-and-coverage).
 
+Run one E2E spec with `npm run test:e2e:spec -- src/js/apps/dashboards/dashboards-all/dashboards-all.e2e.cy.js`.
+This rebuilds the test app and closes its own preview on port 8090 when Cypress exits.
+
 ## Coverage
 
 Use `npm run coverage` for both suites, `npm run coverage:component` for components,

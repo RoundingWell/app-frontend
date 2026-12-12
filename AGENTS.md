@@ -220,7 +220,7 @@ generated code, and do not flag them as issues, tech debt, or risks in review.
 - During review, flag newly added visual assertions that would fail for an equally valid design implementation without changing state or behavior. Use design review or manual visual inspection for ordinary visual fidelity.
 - Iterate with single specs; they are much faster than the full suites:
   - Component: `npx cypress run --component --spec src/js/base/routerapp.component.cy.js`
-  - E2E: build and serve the test app once (`npm run build -- --mode test`, then `npx vite preview -m test` in the background to serve on port 8090), then `npx cypress run --spec src/js/apps/<domain>/<app>/<spec>.e2e.cy.js`
+  - E2E: `npm run test:e2e:spec -- src/js/apps/<domain>/<app>/<spec>.e2e.cy.js` builds the test app and runs the spec on port 8090.
   - Do not pass `--spec` through `npm run coverage:e2e`; npm appends it after the script's `exit`, so the full suite still runs unfiltered and the script then exits 1 (`exit: too many arguments`).
 - Before claiming UI behavior is validated, run the full suite relevant to the change:
   - `npm run coverage:component` for component behavior
