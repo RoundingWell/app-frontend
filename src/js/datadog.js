@@ -1,4 +1,4 @@
-import { initLogs, initRum, setUser, startRum, startView, addError, addAction } from '@roundingwell/care-ops-datadog';
+import { initLogs, initRum, setUser, startRum, addError, addAction } from '@roundingwell/care-ops-datadog';
 
 import { getDatadogLogsOptions, getDatadogRumOptions } from '@roundingwell/care-ops-config';
 
@@ -15,13 +15,14 @@ function initDataDog() {
   initLogs(getDatadogLogsOptions({ service }));
   // The main Router owns views for both drivers. Other consumers, such as
   // shared forms, retain the SDK's default automatic tracking.
-  initRum({
+  const startView = initRum({
     ...getDatadogRumOptions({
       service,
     }),
     trackViewsManually: true,
   });
-  viewTracking = trackViews(startView);
+  // Older shared bundles return nothing and track views automatically.
+  if (startView) viewTracking = trackViews(startView);
   initialized = true;
 }
 

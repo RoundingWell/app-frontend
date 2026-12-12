@@ -8,7 +8,10 @@ contracts. This document covers application policy.
 ## Ownership
 
 - `router.js` creates the shared Router and declares root, error and workspace
-  URLs. Features declare their own `routes` alongside `childApps`.
+  URLs. WorkspaceService resolves explicit slugs against current clinician
+  memberships. Only startup uses the stored or first workspace as a fallback
+  for root or error recovery.
+  Features declare their own `routes` alongside `childApps`.
 - `areas.js` lists feature permissions, navigation identities and loaders. It
   loads permitted feature classes in the established stylesheet order and
   compiles their native route tables without constructing UI instances.
@@ -72,10 +75,11 @@ Patient Interactions is an independently retained child because it owns its
 loading/error shell and refreshes itself. Selecting it does not wait for the
 first filtered list to render. Other patient content uses normal selection.
 
-Legacy flow lookup failures clear the current area and sidebar without starting
-Patients solely to clear it. Root sends committed Matches to ErrorApp, which
-claims the global error destinations. For those commits Root asks AppFrame to
-clear only its current area and sidebar, without preparing a workspace. The
+A legacy flow redirect looks up the flow with the destination workspace header
+before AppFrame selects that workspace. A failed lookup clears the area and sidebar
+without starting Patients solely to clear it. Root sends committed Matches to
+ErrorApp, which claims the global error destinations. For those commits Root asks
+AppFrame to clear the area and sidebar without preparing a workspace. The
 outgoing patients area releases its dialer context through its stop hook.
 
 ## Navigation callers
@@ -131,8 +135,9 @@ drivers use changed pathnames as view boundaries and stable route names for late
 views. Query, fragment and same-URL refreshes keep the current view. Committed
 legacy redirects retain their intermediate attribution, including failures.
 Persisted pageshow renews the view and coalesces a matching routed restoration.
-Shared forms retain automatic SDK tracking; PDF formservice initialization is
-unchanged. HistoryService's full-href Radio notifications remain independent.
+Older shared bundles that return no view starter from `initRum` keep automatic
+SDK tracking, as do shared forms. PDF formservice initialization is unchanged.
+HistoryService's full-href Radio notifications remain independent.
 Query-only native URL context and Back destination duplicate reporting remain
 separate limitations. Do not mirror history or add global error deduplication.
 

@@ -55,9 +55,7 @@ export default RouteApp.extend({
   },
   startWorkspace(workspace, signal) {
     return this.switchTo('workspace', {
-      key: {
-        workspace: workspace.id,
-      },
+      key: workspace.id,
       signal,
       options: {
         region: this.shellOptions.contentRegion,
