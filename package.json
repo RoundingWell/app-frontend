@@ -47,6 +47,7 @@
     "predev": "node scripts/create-env.js",
     "dev": "vite -d",
     "test": "vite -m test & cypress open",
+    "pretest:e2e:spec": "npm run build -- --mode test",
     "test:e2e:spec": "node scripts/run-e2e-spec.js",
     "lint": "npm run eslint && npm run stylelint",
     "lint:fix": "npm run eslint:fix && npm run stylelint:fix",
