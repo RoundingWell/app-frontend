@@ -129,7 +129,7 @@
     "@roundingwell/care-ops-quicksight": "workspace:*",
     "@roundingwell/care-ops-ringcentral": "workspace:*",
     "@roundingwell/care-ops-superset": "workspace:*",
-    "animejs": "^4.5.0",
+    "animejs": "^5.0.0",
     "backbone": "^1.4.0",
     "backbone.store": "^2.0.0",
     "dayjs": "^1.11.23",
