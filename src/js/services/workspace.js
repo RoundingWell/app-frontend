@@ -9,34 +9,38 @@ export default App.extend({
   channelName: 'workspace',
   radioRequests: {
     'current': 'getCurrentWorkspace',
+    'find': 'findWorkspace',
+    'select': 'selectWorkspace',
     'fetch': 'fetchWorkspace',
   },
-  _getWorkspace(slug) {
+  initialize({ route }) {
     const currentUser = Radio.request('bootstrap', 'currentUser');
-    const workspaces = currentUser.getWorkspaces();
+    this.workspaces = currentUser.getWorkspaces();
+    if (!this.workspaces.length) throw 'No workspaces found';
 
-    if (!workspaces.length) throw 'No workspaces found';
+    this.listenTo(currentUser, 'change:_workspaces', (user, memberships) => this.workspaces.reset(memberships));
 
-    return workspaces.find({ slug })
-      || workspaces.find({ id: localStore.get('currentWorkspace') })
-      || workspaces.at(0);
+    if (this.selectWorkspace(route)) return;
+
+    // Only startup needs a default for the root or for error recovery.
+    const fallback = this.workspaces.get(localStore.get('currentWorkspace')) || this.workspaces.at(0);
+    this.selectWorkspace(fallback.get('slug'));
   },
-  _setCurrentWorkspace(route) {
-    const workspace = this._getWorkspace(route);
+  findWorkspace(slug) {
+    return this.workspaces.find({ slug });
+  },
+  selectWorkspace(slug) {
+    const workspace = this.findWorkspace(slug);
+    if (!workspace) return;
 
     if (workspace.id !== get(this.currentWorkspace, 'id')) {
       localStore.set('currentWorkspace', workspace.id);
       this.currentWorkspace = workspace;
-      this.getChannel().trigger('change:workspace', workspace);
     }
 
     return workspace;
   },
-  getCurrentWorkspace(route) {
-    if (route) {
-      return this._setCurrentWorkspace(route);
-    }
-
+  getCurrentWorkspace() {
     return this.currentWorkspace;
   },
   _getSharedWorkspaces(programs) {
@@ -49,9 +53,6 @@ export default App.extend({
     });
 
     return sharedWorkspaces;
-  },
-  initialize({ route }) {
-    this._setCurrentWorkspace(route);
   },
   async fetchWorkspace({ workspace, signal }) {
     const [programs] = await Promise.all([

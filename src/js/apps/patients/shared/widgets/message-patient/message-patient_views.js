@@ -23,7 +23,10 @@ const MessagePatientActionView = View.extend({
   triggers: { 'click @ui.action': 'click:action' },
   modelEvents: { change: 'render' },
   onClickAction() {
-    Radio.trigger('event-router', 'patient:action', this.getOption('patientId'), this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:action', {
+      patientId: this.getOption('patientId'),
+      actionId: this.model.id,
+    });
   },
   templateContext() {
     const dueTime = this.model.get('due_time');

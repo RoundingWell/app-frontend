@@ -21,9 +21,11 @@ context('base fetch auth recovery', function() {
 
   specify('delegates 401 handling to auth and uses the retry response', function() {
     cy.window().then(win => {
-      const fetchMock = cy.stub(win, 'fetch')
-        .onFirstCall().resolves(response(401))
-        .onSecondCall().resolves(response(200));
+      const workspaces = [];
+      const fetchMock = cy.stub(win, 'fetch').callsFake((url, { headers }) => {
+        workspaces.push(headers.Workspace);
+        return Promise.resolve(response(workspaces.length === 1 ? 401 : 200));
+      });
       const getToken = cy.stub()
         .onFirstCall().resolves('Bearer old-token')
         .onSecondCall().resolves('Bearer new-token');
@@ -31,10 +33,12 @@ context('base fetch auth recovery', function() {
 
       scope.reply(Radio, 'auth', 'getToken', getToken);
       scope.reply(Radio, 'auth', 'handleUnauthorized', handleUnauthorized);
+      scope.reply(Radio, 'workspace', 'current', () => ({ id: 'one' }));
 
-      return fetcher('/api/test').then(result => {
+      return fetcher('/api/test', { headers: { Workspace: 'two' } }).then(result => {
         expect(result.status).to.equal(200);
         expect(fetchMock).to.have.been.calledTwice;
+        expect(workspaces).to.deep.equal(['two', 'two']);
         expect(handleUnauthorized).to.have.been.calledOnce;
         expect(handleUnauthorized.getCall(0).args[0]).to.be.a('function');
       });

@@ -98,12 +98,12 @@ const MainNavDroplist = Droplist.extend({
   onPicklistSelect({ model }) {
     this.popRegion.empty();
 
-    if (model.get('event') === 'whats-new') return;
+    if (model.get('action') === 'whats-new') return;
 
     this.getState().set('selected', model);
   },
   onSelect({ model }) {
-    if (model.get('event') === 'whats-new') {
+    if (model.get('action') === 'whats-new') {
       this.trigger('show:whatsNew');
       return;
     }
@@ -112,7 +112,7 @@ const MainNavDroplist = Droplist.extend({
 
     if (model.id === currentWorkspace.id) return;
 
-    Radio.trigger('event-router', model.get('event'));
+    Radio.request('router', 'navigate:event', model.get('routeName'), model.get('routeParams'));
   },
 });
 
@@ -142,7 +142,7 @@ const AdminToolsDroplist = Droplist.extend({
     'picklist:item:select': 'onSelect',
   },
   onSelect({ model }) {
-    Radio.trigger('event-router', model.get('event'));
+    Radio.request('router', 'navigate:event', model.get('routeName'), model.get('routeParams'));
   },
 });
 
@@ -341,7 +341,7 @@ const NavItemView = View.extend({
     this.updateSelected();
   },
   onClick() {
-    Radio.trigger('event-router', this.model.get('event'), ...this.model.get('eventArgs'));
+    Radio.request('router', 'navigate:event', this.model.get('routeName'), this.model.get('routeParams'));
   },
   updateSelected() {
     this.el.classList.toggle('is-selected', this.state.get('selectedNav') === this.model);

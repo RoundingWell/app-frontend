@@ -71,7 +71,10 @@ const FlowItemView = View.extend({
     this.navigateToFlow();
   },
   navigateToFlow() {
-    Radio.trigger('event-router', 'patient:flow', this.model.getPatient().id, this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:flow', {
+      patientId: this.model.getPatient().id,
+      flowId: this.model.id,
+    });
   },
   onClickPatient(event) {
     event.stopImmediatePropagation();

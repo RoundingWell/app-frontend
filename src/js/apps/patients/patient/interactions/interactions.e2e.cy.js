@@ -1774,7 +1774,7 @@ context('patient interactions', function() {
       .should('exist');
   });
 
-  specify('runs the queued reconciliation after a superseded snapshot fails', function() {
+  function queueSnapshotRetry(functionNames = ['Date']) {
     const patient = getPatient();
     const rows = map(range(3), index => getInteraction({ attributes: {
       channel: 'voice',
@@ -1783,6 +1783,7 @@ context('patient interactions', function() {
     } }));
     const initial = createResponseGate(responses);
     const timestamp = '2026-10-05T12:00:00Z';
+    let messageReceived;
 
     cy
       .routesForPatientWorkflow()
@@ -1799,7 +1800,7 @@ context('patient interactions', function() {
         if (initial.started || query.get('page[at]') !== rows[1].id) return;
         return initial.reply(req, { errors: [{ title: 'Snapshot unavailable' }] }, 422);
       })
-      .visitOnClock(`/patient/${ patient.id }/interactions/${ rows[1].id }`, { now: '2026-11-01T12:00:00Z', functionNames: ['Date'] });
+      .visitOnClock(`/patient/${ patient.id }/interactions/${ rows[1].id }`, { now: '2026-11-01T12:00:00Z', functionNames });
 
     cy
       .get('.patient-interactions[aria-busy="true"]')
@@ -1814,19 +1815,49 @@ context('patient interactions', function() {
     cy.then(() => {
       rows[1].attributes.occurred_at = timestamp;
     });
+    cy.window().then(win => {
+      messageReceived = observeInteractionMessage(win, rows[1].id, fixtures);
+    });
     cy.sendWs({
       category: 'InteractionCompleted',
       resource: { type: 'interactions', id: rows[1].id },
       payload: { patient: { type: 'patients', id: patient.id }, attributes: { occurred_at: timestamp } },
     });
+    cy.then(() => messageReceived);
     cy.then(() => initial.release());
     cy.then(() => Cypress.Promise.all([initial.drain, drainInteractionRequests(requestCompletions)]));
+
+    return timestamp;
+  }
+
+  specify('runs the queued reconciliation after a superseded snapshot fails', function() {
+    const timestamp = queueSnapshotRetry();
 
     cy
       .contains('.patient-interactions__item.is-selected', 'Retry row 1')
       .should('be.focused')
       .find('time')
       .should('have.attr', 'datetime', timestamp);
+  });
+
+  specify('does not retry a failed feed after opening Workflow', function() {
+    queueSnapshotRetry(['Date', 'setTimeout', 'clearTimeout']);
+
+    const countFeedReads = () => filter(requestCompletions, completion => {
+      return new URL(completion.requestUrl, 'http://localhost').searchParams.get('page[limit]') === '25';
+    }).length;
+    let reads;
+
+    cy.get('.patient-pages .js-workflow').click();
+    cy.get('.workflow-page').should('be.visible');
+    cy.then(() => {
+      reads = countFeedReads();
+    });
+
+    cy.tick(500);
+    cy.then(() => drainInteractionRequests(requestCompletions));
+    cy.get('.workflow-page').should('be.visible');
+    cy.then(() => expect(countFeedReads(), 'no retry after leaving the feed').to.equal(reads));
   });
 
   specify('reconciles late windows after deletion and timestamp updates', function() {
@@ -4159,6 +4190,48 @@ context('patient interactions', function() {
     cy
       .focused()
       .should('have.class', 'patient-interactions__date-button');
+
+    cy
+      .get('.patient-interactions__toolbar-date .js-date-button')
+      .click();
+
+    cy
+      .contains('.js-picklist-item', 'Jump to a specific date')
+      .click();
+
+    cy
+      .get('.patient-interactions__calendar-modal')
+      .should('be.focused');
+
+    const replacementFocus = [];
+
+    cy
+      .window()
+      .then(win => {
+        const recordFocus = event => replacementFocus.push(event.target);
+        win.document.addEventListener('focusin', recordFocus);
+        fixtures.defer(() => win.document.removeEventListener('focusin', recordFocus));
+      });
+
+    cy
+      .get('body')
+      .type('/');
+
+    cy
+      .window()
+      .then(win => new Cypress.Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve))));
+
+    cy
+      .get('.patient-search__input')
+      .should('be.focused')
+      .then($input => {
+        expect(replacementFocus, 'Patient Search acquired focus').to.include($input[0]);
+        expect(filter(replacementFocus, element => element.classList.contains('patient-interactions__date-button')), 'the calendar never takes focus behind Patient Search').to.have.length(0);
+      });
+
+    cy
+      .get('.patient-search__close--mobile')
+      .click();
 
     cy
       .get('.patient-interactions__toolbar-date .patient-interactions__date-button')

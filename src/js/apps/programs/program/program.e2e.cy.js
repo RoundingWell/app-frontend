@@ -1,3 +1,5 @@
+import { find } from 'underscore';
+
 import { testTs } from 'helpers/test-timestamp';
 
 import { getRelationship } from 'helpers/json-api';
@@ -6,6 +8,120 @@ import { getProgram } from 'support/api/programs';
 import { getProgramAction } from 'support/api//program-actions';
 
 context('program page', function() {
+  let releaseWorkflows;
+  let workflowResponse;
+
+  afterEach(function() {
+    releaseWorkflows?.();
+    releaseWorkflows = null;
+    const pending = workflowResponse;
+    workflowResponse = null;
+    return pending;
+  });
+
+  specify('restores the edited action after leaving a pending workflow list and returning', function() {
+    let fetchRequests;
+    let outgoingFetch;
+    const program = getProgram({ attributes: { name: 'Pending workflow program' } });
+    const action = getProgramAction({
+      attributes: { name: 'Current edited action', behavior: 'standard', allowed_uploads: [] },
+      relationships: { program: getRelationship(program) },
+    });
+    const freshAction = getProgramAction({
+      attributes: { name: 'Only returned by the fresh list', behavior: 'standard', allowed_uploads: [] },
+      relationships: { program: getRelationship(program) },
+    });
+
+    cy
+      .routeTags()
+      .routeProgram(fx => {
+        fx.data = program;
+        return fx;
+      })
+      .routePrograms(fx => {
+        fx.data = [program];
+        return fx;
+      })
+      .routeProgramAction(fx => {
+        fx.data = action;
+        return fx;
+      })
+      .routeProgramFlows(fx => {
+        fx.data = [];
+        return fx;
+      })
+      .intercept('GET', `/api/programs/${ program.id }/actions*`, req => {
+        workflowResponse = new Promise(resolve => {
+          releaseWorkflows = () => {
+            releaseWorkflows = null;
+            req.reply({ body: { data: [action], included: [] } });
+            resolve();
+          };
+        });
+        return workflowResponse;
+      })
+      .visit(`/program/${ program.id }/action/${ action.id }`, {
+        onBeforeLoad(win) {
+          fetchRequests = cy.spy(win, 'fetch');
+        },
+      });
+
+    cy
+      .wrap(null)
+      .should(() => expect(releaseWorkflows, 'the background workflow list is held').to.be.a('function'));
+
+    cy
+      .then(() => {
+        const request = find(fetchRequests.getCalls(), call => String(call.args[0]).includes(`/api/programs/${ program.id }/actions`));
+        expect(request, 'the held list uses the application fetch').to.exist;
+        outgoingFetch = request.returnValue.then(() => 'fulfilled', error => error.name);
+      });
+
+    cy
+      .contains('button', 'Admin Tools')
+      .click();
+
+    cy
+      .get('.picklist')
+      .contains('Programs')
+      .click();
+
+    cy
+      .get('.card-list__item')
+      .should('contain', program.attributes.name);
+
+    cy
+      .then(() => releaseWorkflows());
+
+    cy
+      .then(() => workflowResponse);
+
+    cy
+      .then(() => outgoingFetch)
+      .should('equal', 'AbortError');
+
+    cy
+      .get('.sidebar')
+      .should('not.exist');
+
+    cy
+      .routeProgramActions(fx => {
+        fx.data = [action, freshAction];
+        return fx;
+      })
+      .go('back');
+
+    cy
+      .get('.action-card')
+      .should($cards => {
+        expect($cards, 'the fresh list cannot be satisfied by the cancelled response').to.have.length(2);
+        expect($cards.text()).to.contain(freshAction.attributes.name);
+        const $selected = $cards.filter('.is-selected');
+        expect($selected, 'the reentered list selects the current edited action').to.have.length(1);
+        expect($selected.text()).to.contain(action.attributes.name);
+      });
+  });
+
   specify('context trail', function() {
     const testProgram = getProgram({
       attributes: {

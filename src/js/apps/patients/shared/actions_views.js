@@ -45,24 +45,22 @@ const FormButton = View.extend({
     const entryTarget = { formExpanded: true };
 
     if (flow) {
-      Radio.trigger(
-        'event-router',
-        'patient:flow:action',
-        this.model.getPatient().id,
-        flow.id,
-        this.model.id,
-        entryTarget,
-      );
+      Radio.request('router', 'navigate:event', 'patient:flow:action', {
+        patientId: this.model.getPatient().id,
+        flowId: flow.id,
+        actionId: this.model.id,
+      }, {
+        info: { entryTarget },
+      });
       return;
     }
 
-    Radio.trigger(
-      'event-router',
-      'patient:action',
-      this.model.getPatient().id,
-      this.model.id,
-      entryTarget,
-    );
+    Radio.request('router', 'navigate:event', 'patient:action', {
+      patientId: this.model.getPatient().id,
+      actionId: this.model.id,
+    }, {
+      info: { entryTarget },
+    });
   },
 });
 

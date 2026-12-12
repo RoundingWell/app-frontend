@@ -40,7 +40,7 @@ export default App.extend({
       delete this.currentApp;
       delete this.currentClaim;
       app.stop();
-      Radio.trigger('event-router', 'unknownError', error?.response?.status);
+      Radio.request('app', 'show:unknownError', error?.response?.status);
       return;
     }
 

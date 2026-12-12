@@ -109,6 +109,8 @@ export default App.extend({
     return false;
   },
   onBeforeDestroyView() {
+    // A failed initial start can retain the view while the app is inactive.
+    this.cancelReconciliation();
     this.stopListening(Radio.channel('ws'), 'message:interactions', this.onInteractionMessage);
     this.stop();
   },
