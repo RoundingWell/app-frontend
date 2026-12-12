@@ -44,13 +44,15 @@ function failResolvedRoute(error, signal) {
 // Legacy resource lookup failures use the existing root error routes
 function redirectFlow(name) {
   return ({ params }, { signal }) => {
+    // Redirects resolve before AppFrame selects the destination workspace.
+    const workspace = Radio.request('workspace', 'find', params.workspace);
     return Radio.request('entities', 'fetch:flows:model', params.flowId, {
+      headers: { Workspace: workspace.id },
       signal,
     })
       .then(flow => ({
         name,
         params: {
-          ...params,
           patientId: flow.getPatient().id,
         },
         query: {},

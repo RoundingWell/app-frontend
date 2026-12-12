@@ -4,7 +4,7 @@ import { getCurrentClinician } from 'support/api/clinicians';
 import { roleEmployee } from 'support/api/roles';
 import { getPatient } from 'support/api/patients';
 import { getProgram } from 'support/api/programs';
-import { workspaceTwo } from 'support/api/workspaces';
+import { workspaceOne, workspaceTwo } from 'support/api/workspaces';
 
 context('named application routing', function() {
   let releaseResponse;
@@ -375,6 +375,37 @@ context('named application routing', function() {
     cy.get('[data-worklists-region] .app-nav__link[aria-label="Owned By"]').click();
     cy.get('@routeActions.all').should('have.length', 3);
     cy.get('.worklist-list-page').should('be.visible');
+  });
+
+  specify('only opens a catalog workspace once the clinician is a member', function() {
+    cy
+      .routesForDefault()
+      .routeCurrentClinician(fx => {
+        fx.data.relationships.workspaces = getRelationship([workspaceOne]);
+        return fx;
+      })
+      .visit('/two/worklist/owned-by', { isRoot: true });
+
+    cy.get('.error-page').should('contain', 'This page doesn\'t exist.');
+    cy.get('@routeActions.all').should('have.length', 0);
+
+    cy.get('.error-page').contains('Back to Your Workspace').click();
+    cy.wait('@routeActions').its('request.headers.workspace').should('equal', workspaceOne.id);
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+
+    // Loading the clinician list refreshes the current user's memberships.
+    cy
+      .routeClinicians(fx => {
+        fx.data = [getCurrentClinician()];
+        return fx;
+      })
+      .navigate('/clinicians')
+      .wait('@routeClinicians');
+
+    cy.get('.card-list__item').should('contain', 'Workspace One, Workspace Two');
+    cy.navigate('/worklist/owned-by', 'two');
+    cy.wait('@routeActions').its('request.headers.workspace').should('equal', workspaceTwo.id);
+    cy.location('pathname').should('equal', '/two/worklist/owned-by');
   });
 
   specify('rejects an unregistered restricted area and keeps Back usable', function() {

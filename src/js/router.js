@@ -16,19 +16,15 @@ const defaultList = workspace => ({
   query: {},
   hash: '',
 });
-let workspaceSlugs;
 
 // The root and the user's workspaces. Anything else, such as paths the server
 // owns, is neither intercepted nor claimed by not-found.
 function isAppUrl(url) {
-  const [, root] = url.pathname.split('/');
+  const { pathname } = url;
+  if (pathname === '/' || pathname === '/404' || pathname === '/unknown-error') return true;
 
-  if (!root || root === '404' || root === 'unknown-error') return true;
-
-  // Workspaces are fixed for the session
-  workspaceSlugs ||= new Set(Radio.request('bootstrap', 'workspaces').pluck('slug'));
-
-  return workspaceSlugs.has(root);
+  const [, slug] = pathname.split('/');
+  return !!Radio.request('workspace', 'find', slug);
 }
 
 const router = new Router({

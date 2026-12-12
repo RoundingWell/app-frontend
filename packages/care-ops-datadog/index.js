@@ -38,6 +38,7 @@ export function initLogs({ env, clientToken, service, version, organization }) {
  * @param {string} opts.service
  * @param {string} opts.version
  * @param {boolean} [opts.trackViewsManually=false]
+ * @returns {Function|undefined} View starter when manual tracking is enabled.
  */
 export function initRum({
   env,
@@ -79,6 +80,8 @@ export function initRum({
     },
   });
   rumReady = true;
+
+  if (trackViewsManually) return options => datadogRum.startView(options);
 }
 
 export function setUser(attrs) {
@@ -89,12 +92,6 @@ export function setUser(attrs) {
 export function startRum() {
   if (!rumReady) return;
   datadogRum.startSessionReplayRecording();
-}
-
-/** Start a manual view; omit options to retain the SDK's default name. */
-export function startView(options) {
-  if (!rumReady) return;
-  datadogRum.startView(options);
 }
 
 export function addAction(name, context) {

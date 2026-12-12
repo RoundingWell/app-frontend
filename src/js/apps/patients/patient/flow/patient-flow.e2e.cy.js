@@ -16,7 +16,7 @@ import { testForm } from 'support/api/forms';
 import { stateInProgress, stateDone, stateTodo } from 'support/api/states';
 import { teamCoordinator, teamNurse, teamOther } from 'support/api/teams';
 import { roleNoFilterEmployee, roleTeamEmployee } from 'support/api/roles';
-import { workspaceOne } from 'support/api/workspaces';
+import { workspaceOne, workspaceTwo } from 'support/api/workspaces';
 import { getComment } from 'support/api/comments';
 import { getFile } from 'support/api/files';
 import { getActivity } from 'support/api/events';
@@ -1597,6 +1597,7 @@ context('patient flow page', function() {
     const flowId = uuid();
 
     cy
+      .routesForDefault()
       .intercept('GET', new RegExp(`/api/flows/${ flowId }\\?`), {
         statusCode: 410,
         body: {
@@ -1614,6 +1615,14 @@ context('patient flow page', function() {
     cy
       .get('.error-page')
       .should('contain', 'This page doesn\'t exist.');
+
+    cy.get('.error-page').contains('Back to Your Workspace').click();
+    cy.wait('@routeActions');
+
+    cy.navigate(`/flow/${ flowId }/details`, 'two');
+    cy.wait('@routeGoneFlow').its('request.headers.workspace').should('equal', workspaceTwo.id);
+    cy.location('pathname').should('equal', '/404');
+    cy.get('.error-page').should('be.visible');
   });
 
   specify('patient-less flow route server error', function() {

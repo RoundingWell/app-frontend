@@ -87,7 +87,7 @@ function buildFetcher(url, options = {}, shouldRegister = false) {
 
     // Attach preferred workspace to request
     const currentWorkspace = Radio.request('workspace', 'current');
-    if (currentWorkspace) options.headers.Workspace = currentWorkspace.id;
+    if (currentWorkspace) options.headers.Workspace ??= currentWorkspace.id;
 
     // Attach Client ID
     const currentUser = Radio.request('bootstrap', 'currentUser');
