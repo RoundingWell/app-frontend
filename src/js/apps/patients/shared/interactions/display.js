@@ -1,4 +1,4 @@
-import { has, some } from 'underscore';
+import { contains, has, some } from 'underscore';
 import { Radio } from 'marionette';
 
 import i18n from 'js/i18n';
@@ -7,7 +7,8 @@ import { FAILURE_REASONS, getMessageFailure } from 'js/apps/patients/shared/mess
 
 const intl = i18n.patients.shared.interactions.interactionItemView;
 const ICONS = { messages: 'paper-plane-top', appointments: 'calendar-day', visits: 'hospital' };
-const CHANNEL_LABELS = { voice: intl.call, voicemail: intl.voicemail, video: intl.videoCall, message: intl.sms };
+const CHANNEL_LABELS = { voice: intl.call, voicemail: intl.voicemail, video: intl.videoCall, message: intl.sms, mail: intl.mail, email: intl.email };
+const MESSAGE_DISPOSITION_CHANNELS = ['message', 'mail', 'email'];
 const CHANNEL_VIA = { message: intl.viaSms, email: intl.viaEmail, mail: intl.viaMail, fax: intl.viaFax, portal: intl.viaPortal };
 
 export function getCardMessage(model) {
@@ -40,8 +41,13 @@ export function getInteractionChannelLabel(model) {
   return CHANNEL_LABELS[model.get('channel')];
 }
 
+export function getMessageDisposition(model) {
+  if (!contains(MESSAGE_DISPOSITION_CHANNELS, model.get('channel'))) return;
+  return model.get('metadata')?.disposition;
+}
+
 export function hasInteractionChannelHeading(model) {
-  return model.getChannelGroup() === 'calls' || (model.get('channel') === 'message' && !!model.get('metadata')?.disposition);
+  return model.getChannelGroup() === 'calls' || !!getMessageDisposition(model);
 }
 
 export function getInteractionViaLabel(model) {

@@ -54,6 +54,34 @@ context('recent interactions widget rendering', function() {
       });
   });
 
+  specify('shows dispositions for mail and email without changing messages with no disposition', function() {
+    const collection = new Backbone.Collection([
+      new Interaction({ id: 'email', channel: 'email', direction: 'outbound', metadata: { clinician_name: 'Clinic', disposition: 'Halloween Email' } }),
+      new Interaction({ id: 'mail', channel: 'mail', direction: 'outbound', metadata: { clinician_name: 'Clinic', disposition: 'Care Plan Mailer' } }),
+      new Interaction({ id: 'no-disposition', channel: 'email', direction: 'outbound', metadata: { clinician_name: 'Clinic' } }),
+    ]);
+    const view = new RecentInteractionsView({ model: new Backbone.Model({ id: 'patient' }) });
+
+    cy
+      .mount(() => view)
+      .then(() => {
+        view.showInteractions(collection);
+      });
+
+    cy
+      .get('.patient-interactions-preview__item--mail .patient-interactions-preview__title')
+      .should('have.text', 'Outbound Message • Care Plan Mailer');
+
+    cy
+      .get('.patient-interactions-preview__item--email .patient-interactions-preview__title')
+      .should($titles => {
+        expect($titles.toArray().map(title => title.textContent)).to.deep.equal([
+          'Outbound Message',
+          'Outbound Message • Halloween Email',
+        ]);
+      });
+  });
+
   specify('renders an empty window and then one interaction', function() {
     const collection = new Backbone.Collection();
     const view = new RecentInteractionsView({ model: new Backbone.Model({ id: 'patient' }) });
