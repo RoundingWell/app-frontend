@@ -263,7 +263,7 @@ context('patient interactions', function() {
       .get('.patient-interactions-preview__title')
       .should('have.length', 3)
       .and($titles => {
-        expect($titles.toArray().map(title => title.textContent)).to.have.members([
+        expect($titles.toArray().map(title => title.textContent)).to.deep.equal([
           'Outbound Message • 4th of July Text Blast',
           'Outbound Message • Care Plan Mailer',
           'Outbound Message • Halloween Email',
