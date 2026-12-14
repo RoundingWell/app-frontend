@@ -9,7 +9,7 @@ use the nearest current implementation as the pattern. Load references by task:
 | Task or changed path | Read |
 | --- | --- |
 | App, View, or template work | [JavaScript conventions](src/js/README.md) and the owning feature |
-| Styles, including colocated SCSS | [Sass guide](src/scss/README.md) |
+| Styles, including colocated SCSS | [Sass guide](src/scss/README.md) and [SCSS import order](src/js/README.md#import-order) |
 | User-facing copy or translation keys | [Localization guide](src/js/i18n/README.md) |
 | Marionette framework contracts | [Skill setup and app integrations](#marionette-application-context) |
 | Test authoring, review, or coverage | [Validation](#validation), [test evidence](test/README.md) |
@@ -30,7 +30,7 @@ use the nearest current implementation as the pattern. Load references by task:
 ## Repository Snapshot
 
 - Stack: Backbone, Marionette, Handlebars, SCSS, Vite, Cypress, npm workspaces.
-- Core app code and feature styles live in `src/js/**`; shared styles live in `src/scss/**`; shared packages live in `packages/**`.
+- App code, colocated styles, and styles shared within an app domain live in `src/js/**`. Generic and cross-domain styles live in `src/scss/**`; shared packages live in `packages/**`.
 - Component Cypress specs live beside their owners as `src/**/*.component.cy.js`.
 - E2E Cypress specs live beside their owners as `src/**/*.e2e.cy.js`.
 - Fixtures and Cypress support files live in `test/fixtures/**` and `test/support/**`.
