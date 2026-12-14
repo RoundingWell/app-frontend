@@ -58,8 +58,8 @@ context('Backbone fetch cancellation', function() {
       cy.stub(win, 'fetch')
         .onFirstCall().resolves(oldResponse)
         .onSecondCall().resolves(new Response(JSON.stringify(resource('Current value')), {
-        headers: { 'Content-Type': 'application/vnd.api+json' },
-      }));
+          headers: { 'Content-Type': 'application/vnd.api+json' },
+        }));
       scope.reply(Radio, 'auth', 'getToken', () => undefined);
 
       const oldRequest = oldWindow.fetch({ url: '/api/cancelled-body-test', signal: controller.signal });
