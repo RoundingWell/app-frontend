@@ -246,12 +246,17 @@ docs for framework contracts; test this application's reachable ownership flow.
 
 ## Fixtures
 
-Keep static JSON fixtures in [`test/fixtures/`](fixtures/README.md).
+Add factories for generated entity collections under
+[`test/fixtures/config/`](fixtures/README.md). Put static test data in
+`test/fixtures/test/` only when a mutator can't cover the scenario.
 
 ## Composing APIs
 
 Reuse the existing route commands in [`test/support/api/`](support/api/) when
 stubbing a response. Import any new route support file in [`test/support/e2e.js`](support/e2e.js).
+New route commands take a `mutator` (default `_.identity`) that receives and
+returns the complete response body. Alias the intercept with the command name,
+plus a variant suffix when needed (such as the slug in `routeFilter`).
 
 For example, [`routeFilter`](support/api/filters.js) passes its complete response
 body to a mutator. Change the data needed for the scenario and return the response
