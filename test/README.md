@@ -90,6 +90,11 @@ App-owned specs live under the owning `src/js/apps/<domain>/<app>/**` directory.
 Service, component, utility, and other cross-cutting specs live beside their production module.
 For cross-domain E2E flows, use the primary entry route and behavior under assertion as the owner.
 
+Before adding E2E coverage for shared UI, trace the pages that render it and search
+existing `*.e2e.cy.js` specs for the control's text, selector, or stubbed endpoint.
+Extend the scenario that exercises the behavior, even if it lives in a page's spec
+rather than beside the shared module.
+
 Keep the `.cy.js` ending for both test types because ESLint test rules and NYC coverage exclusions depend on it.
 Fixtures, Cypress support, plugins, and reports remain under `test/`.
 
@@ -241,29 +246,38 @@ docs for framework contracts; test this application's reachable ownership flow.
 
 ## Fixtures
 
-Fixtures should be json files loaded in `test/fixtures/`.
-
-[More Info...](https://github.com/RoundingWell/app-frontend/tree/develop/test/fixtures#test-fixtures)
+Keep static JSON fixtures in [`test/fixtures/`](fixtures/README.md).
 
 ## Composing APIs
 
-In Cypress, API routes are setup in `test/support/api/`. Each added file must be imported in `test/support/e2e.js`.
-API's are organized by model and collection requests. Multiple versions of the same route might be added to support different scenarios. For instance both a check-in and a clinician response share the same API, but return different data depending on what is requested from the `id`. Each route follows the same format so that in practice the data can be mutated for a particular test scenario.
+Reuse the existing route commands in [`test/support/api/`](support/api/) when
+stubbing a response. Import any new route support file in [`test/support/e2e.js`](support/e2e.js).
+
+For example, [`routeFilter`](support/api/filters.js) passes its complete response
+body to a mutator. Change the data needed for the scenario and return the response
+body so unrelated fields stay intact:
 
 ```js
-import fxCheckIn from 'fixtures/test/check-in';
+import { getFilter } from 'support/api/filters';
 
-Cypress.Commands.add('routeCheckIn', (mutator = _.identity) => {
-  cy
-    .intercept('GET', /ajax\/response\/\d+?/, {
-      body: mutator({fxCheckIn),
-    })
-    .as('routeCheckIn');
-});
+// Inside the test, before the app requests the filter.
+cy.routeFilter(fx => {
+  fx.data = getFilter({
+    attributes: {
+      name: 'Team',
+      slug: 'team',
+      values: [
+        { value: 'Coordinator', total: 2 },
+        { value: 'Nurse', total: 1 },
+      ],
+    },
+  });
+
+  return fx;
+}, 'team');
 ```
 
-Notice two things. The route is aliased by the name of the parentCommand name.
-And a mutator function is passed to the command such that the data for the endpoint passes through it before returning as the response to the endpoint.
+This stub can be awaited with `cy.wait('@routeFilterteam')`.
 
 ## State Colors
 
