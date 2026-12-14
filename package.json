@@ -151,6 +151,6 @@
     }
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "^4.69.1"
+    "@rollup/rollup-linux-x64-gnu": "^4.70.2"
   }
 }
