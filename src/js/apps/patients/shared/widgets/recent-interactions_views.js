@@ -5,7 +5,7 @@ import 'scss/modules/buttons.scss';
 
 import i18n from 'js/i18n';
 
-import { getInboundFrom, getInteractionChannelLabel, getInteractionIcon, getAppointmentStatusLabel, getSenderName } from 'js/apps/patients/shared/interactions/display';
+import { getInboundFrom, getInteractionChannelLabel, getInteractionIcon, getAppointmentStatusLabel, getMessageDisposition, getSenderName } from 'js/apps/patients/shared/interactions/display';
 import { InteractionsLoadingView, InteractionsErrorView } from 'js/apps/patients/shared/interactions/interactions-status_views';
 
 import './widgets.scss';
@@ -43,7 +43,7 @@ const RecentInteractionsItemView = View.extend({
     const direction = this.model.get('direction') === 'inbound' ? intl.inbound : intl.outbound;
     if (group === 'messages') {
       const title = `${ direction } ${ intl.message }`;
-      return appendDetail(title, this.model.get('channel') === 'message' ? metadata.disposition : undefined);
+      return appendDetail(title, getMessageDisposition(this.model));
     }
     if (group === 'calls') {
       const title = `${ direction } ${ getInteractionChannelLabel(this.model) }`;

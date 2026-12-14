@@ -141,7 +141,7 @@ context('patient interactions', function() {
       .finally(() => fixtures.cleanup());
   });
 
-  specify('shows SMS dispositions with their content and keeps genuinely empty cards hidden', function() {
+  specify('shows SMS, mail, and email dispositions and keeps genuinely empty cards hidden', function() {
     const patient = getPatient();
     const cases = [
       ['outbound', { disposition: '4th of July Text Blast' }],
@@ -160,9 +160,12 @@ context('patient interactions', function() {
       ['outbound', {}],
       ['inbound', null],
       ['outbound', { note: null, disposition: '' }],
+      ['outbound', { artifact_id: 'mailer', disposition: 'Care Plan Mailer' }, undefined, 'mail'],
+      ['outbound', { artifact_id: 'email', disposition: 'Halloween Email' }, undefined, 'email'],
     ];
-    const messages = map(cases, ([direction, metadata], index) => getInteraction({
-      attributes: { channel: 'message', direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
+    const channelLabels = { message: 'SMS', mail: 'Mail', email: 'Email' };
+    const messages = map(cases, ([direction, metadata, , channel = 'message'], index) => getInteraction({
+      attributes: { channel, direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
     }));
     const voicemail = getInteraction({
       attributes: { channel: 'voicemail', direction: 'outbound', occurred_at: '2026-09-24T11:00:00Z', metadata: { disposition: 'Left VM', note: 'Requested a callback.' } },
@@ -186,7 +189,7 @@ context('patient interactions', function() {
       .should('have.length', messages.length + 1);
 
     for (const [index, message] of messages.entries()) {
-      const [direction, metadata, summary] = cases[index];
+      const [direction, metadata, summary, channel = 'message'] = cases[index];
       cy
         .get(`.patient-interactions__item time[datetime="${ message.attributes.occurred_at }"]`)
         .closest('.patient-interactions__item')
@@ -195,7 +198,7 @@ context('patient interactions', function() {
           if (metadata?.disposition) {
             cy
               .get('.patient-interactions__item-heading')
-              .should('contain', `${ direction === 'inbound' ? 'Inbound' : 'Outbound' } SMS`)
+              .should('contain', `${ direction === 'inbound' ? 'Inbound' : 'Outbound' } ${ channelLabels[channel] }`)
               .and('contain', metadata.disposition);
           } else {
             cy

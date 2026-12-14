@@ -285,6 +285,8 @@ careOptsFrontend:
           voicemail: Voicemail
           videoCall: Video call
           sms: SMS
+          mail: Mail
+          email: Email
           appointment: Appointment
           appointmentStatuses:
             scheduled: scheduled
