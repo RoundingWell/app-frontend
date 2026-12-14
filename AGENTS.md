@@ -8,7 +8,9 @@ use the nearest current implementation as the pattern. Load references by task:
 
 | Task or changed path | Read |
 | --- | --- |
-| App, View, template, or style work | [JavaScript conventions](src/js/README.md) and the owning feature |
+| App, View, or template work | [JavaScript conventions](src/js/README.md) and the owning feature |
+| Styles, including colocated SCSS | [Sass guide](src/scss/README.md) |
+| User-facing copy or translation keys | [Localization guide](src/js/i18n/README.md) |
 | Marionette framework contracts | [Skill setup and app integrations](#marionette-application-context) |
 | Test authoring, review, or coverage | [Validation](#validation), [test evidence](test/README.md) |
 | `scripts/**` | [Script rules](scripts/AGENTS.md) |
@@ -28,7 +30,7 @@ use the nearest current implementation as the pattern. Load references by task:
 ## Repository Snapshot
 
 - Stack: Backbone, Marionette, Handlebars, SCSS, Vite, Cypress, npm workspaces.
-- Core app code lives in `src/js/**`; styles live in `src/scss/**`; shared packages live in `packages/**`.
+- Core app code and feature styles live in `src/js/**`; shared styles live in `src/scss/**`; shared packages live in `packages/**`.
 - Component Cypress specs live beside their owners as `src/**/*.component.cy.js`.
 - E2E Cypress specs live beside their owners as `src/**/*.e2e.cy.js`.
 - Fixtures and Cypress support files live in `test/fixtures/**` and `test/support/**`.
@@ -204,7 +206,7 @@ generated code, and do not flag them as issues, tech debt, or risks in review.
 
 ## Validation
 
-- Cover behavior that users can exercise through the UI with E2E tests. Do not substitute component tests that stub application methods or state for those flows; reserve component tests for behavior that cannot be meaningfully exercised through the UI. Prefer extending an existing E2E scenario for the same flow; add a separate `specify` only when the scenario needs its own isolation.
+- Cover behavior that users can exercise through the UI with E2E tests. Do not substitute component tests that stub application methods or state for those flows; reserve component tests for behavior that cannot be meaningfully exercised through the UI. Prefer extending an existing E2E scenario for the same flow; add a separate `specify` only when the scenario needs its own isolation. For shared UI, [find the scenario through the consuming routes](test/README.md#organization) rather than assuming it lives beside the component.
 
 - Keep test changes focused on the edited behavior; do not combine coverage work with unrelated test consolidation. Match surrounding Cypress style: one command per line in chained steps, blank lines between steps, scoped `get`/`find`, jQuery DOM subjects, and fixture callbacks that mutate `fx` then return it. Do not wrap queued Cypress commands in unnecessary `cy.then`; use `Cypress.Promise` for explicit response gates.
 - For changed application code, inspect branch coverage from E2E. Investigate unreachable branches as dead code and remove unsupported paths rather than adding synthetic app-method tests or coverage ignores. Generic/base contracts and services may use component tests. Do not add or broaden Istanbul ignores, coverage exclusions, or lower thresholds to make coverage pass. A defensive branch being difficult to test is not an exemption: obtain explicit maintainer approval for each proposed ignore, with its reachability analysis and reason. Removing a guard without a failing test does not prove it redundant; establish the supported caller and lifecycle contract first.
