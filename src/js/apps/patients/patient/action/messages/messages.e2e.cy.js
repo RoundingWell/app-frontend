@@ -572,7 +572,8 @@ context('patient action messages', function() {
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
-      .wait('@routeAction');
+      .wait('@routeAction')
+      .wait('@routePatientMessages');
 
     cy
       .get('.messaging-composer')
@@ -685,11 +686,13 @@ context('patient action messages', function() {
 
     // Sent now, the text stays scheduled on the server until it is sent.
     cy
-      .wait('@routePostMessage');
-
-    cy
-      .get('@routePatientMessages.all')
-      .should('have.length', 2);
+      .wait('@routePostMessage')
+      .wait('@routePatientMessages')
+      .its('response.body.data')
+      .should(data => {
+        const saved = _.findWhere(data, { id: _.last(texts).id });
+        expect(saved?.attributes.status, 'status in the post-send refresh').to.equal('scheduled');
+      });
 
     cy
       .contains('.messaging-card', 'Tuesday at 2 works.')
@@ -1277,7 +1280,8 @@ context('patient action messages', function() {
         olderRequests++;
         req.alias = 'routeOlderMessages';
         if (olderFails) {
-          req.reply({ forceNetworkError: true });
+          // Fail the HTTP response, not the connection, which the browser can retry itself.
+          req.reply({ statusCode: 400, body: { errors: [{ detail: 'Unable to load earlier messages' }] } });
           return;
         }
         return olderMessages;
@@ -1377,7 +1381,9 @@ context('patient action messages', function() {
       .click();
 
     cy
-      .wait('@routeOlderMessages');
+      .wait('@routeOlderMessages')
+      .its('response.statusCode')
+      .should('eq', 400);
 
     cy
       .get('.messaging-history')
