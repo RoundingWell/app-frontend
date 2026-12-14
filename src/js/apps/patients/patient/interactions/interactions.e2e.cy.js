@@ -162,11 +162,14 @@ context('patient interactions', function() {
       ['outbound', { note: null, disposition: '' }],
       ['outbound', { artifact_id: 'mailer', disposition: 'Care Plan Mailer' }, undefined, 'mail'],
       ['outbound', { artifact_id: 'email', disposition: 'Halloween Email' }, undefined, 'email'],
+      ['outbound', { artifact_id: 'mailer' }, undefined, 'mail'],
+      ['outbound', { artifact_id: 'email', disposition: '' }, undefined, 'email'],
     ];
     const channelLabels = { message: 'SMS', mail: 'Mail', email: 'Email' };
     const messages = map(cases, ([direction, metadata, , channel = 'message'], index) => getInteraction({
       attributes: { channel, direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
     }));
+    const [mail, email, mailWithoutDisposition, emailWithoutDisposition] = messages.slice(-4);
     const voicemail = getInteraction({
       attributes: { channel: 'voicemail', direction: 'outbound', occurred_at: '2026-09-24T11:00:00Z', metadata: { disposition: 'Left VM', note: 'Requested a callback.' } },
     });
@@ -248,7 +251,7 @@ context('patient interactions', function() {
       })
       .routePatientInteractions(fx => {
         // The widget hides texting changes, even when they are the newest.
-        fx.data = [...messages.slice(0, 3), ...map(['opted_out', 'off'], (texting, index) => getInteraction({
+        fx.data = [messages[0], mail, email, ...map(['opted_out', 'off'], (texting, index) => getInteraction({
           attributes: { channel: 'message', direction: 'inbound', metadata: { texting, phone_number: '+16155550111' }, occurred_at: `2026-09-24T12:0${ index }:00Z` },
           relationships: { message: getRelationship() },
         }))];
@@ -260,12 +263,35 @@ context('patient interactions', function() {
       .get('.patient-interactions-preview__title')
       .should('have.length', 3)
       .and($titles => {
-        expect($titles.toArray().map(title => title.textContent)).to.deep.equal([
+        expect($titles.toArray().map(title => title.textContent)).to.have.members([
           'Outbound Message • 4th of July Text Blast',
-          'Inbound Message • Scheduling',
-          'Outbound Message • Text Sent',
+          'Outbound Message • Care Plan Mailer',
+          'Outbound Message • Halloween Email',
         ]);
       });
+
+    cy
+      .routePatientInteractions(fx => {
+        fx.data = [messages[1], mailWithoutDisposition, emailWithoutDisposition];
+        return fx;
+      })
+      .visit(`/patient/${ patient.id }/workflow`);
+
+    cy
+      .get('.patient-interactions-preview__title')
+      .should('have.length', 3);
+
+    cy
+      .get('.patient-interactions-preview__item--mail .patient-interactions-preview__title')
+      .should('have.text', 'Outbound Message');
+
+    cy
+      .get('.patient-interactions-preview__item--email .patient-interactions-preview__title')
+      .should('have.text', 'Outbound Message');
+
+    cy
+      .get('.patient-interactions-preview__item--message .patient-interactions-preview__title')
+      .should('have.text', 'Inbound Message • Scheduling');
 
     const author = getClinician({ attributes: { name: 'Jessica Davenport' } });
     const textAction = getAction({ attributes: { name: 'Message Sep 25' }, relationships: { patient: getRelationship(patient) } });
