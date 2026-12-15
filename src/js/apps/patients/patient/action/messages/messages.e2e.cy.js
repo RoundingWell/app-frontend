@@ -2062,9 +2062,10 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .find('.messaging-card')
-      .should('have.length', 26)
-      .last()
-      .should('contain', 'Is Tuesday at 2 ok?')
+      .should($cards => {
+        expect($cards).to.have.length(26);
+        expect($cards.last()).to.contain('Is Tuesday at 2 ok?');
+      })
       .then(() => {
         texts.push(secondReply);
         holdNewest = new Cypress.Promise(resolve => {
