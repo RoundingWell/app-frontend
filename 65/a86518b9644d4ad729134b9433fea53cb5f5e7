@@ -1,0 +1,18 @@
+src/js/apps/globals/app-frame/browser-support.e2e.cy.js
+  h_0f06c286dda36f 2-36
+src/js/app.js
+  h_0f06c286dda36f 66
+src/js/apps/patients/patient/action/action.e2e.cy.js
+  h_0f06c286dda36f 26,31,39-42,47-49,51,53-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "65a86518b9644d4ad729134b9433fea53cb5f5e7",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
