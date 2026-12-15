@@ -2155,9 +2155,10 @@ context('patient action messages', function() {
     cy
       .get('.messaging-history')
       .find('.messaging-card')
-      .should('have.length', 28)
-      .last()
-      .should('contain', 'Great, thanks!');
+      .should($cards => {
+        expect($cards).to.have.length(28);
+        expect($cards.last()).to.contain('Great, thanks!');
+      });
 
     cy
       .get('.messaging-history')
