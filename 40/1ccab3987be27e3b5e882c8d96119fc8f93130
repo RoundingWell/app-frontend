@@ -1,0 +1,16 @@
+src/js/app.js
+  h_0f06c286dda36f 104-106
+src/js/apps/globals/app-frame/browser-support.e2e.cy.js
+  h_0f06c286dda36f 2-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "401ccab3987be27e3b5e882c8d96119fc8f93130",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
