@@ -1,4 +1,39 @@
 context('startup browser requirements', function() {
+  specify('keeps routing in the same document through Back and Forward', function() {
+    let appDocument;
+
+    cy
+      .routesForDefault()
+      .visit();
+
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.document().then(document => {
+      appDocument = document;
+    });
+
+    cy
+      .get('[data-worklists-region]')
+      .contains('button', 'Schedule')
+      .click();
+
+    cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
+    cy.document().should(document => {
+      expect(document, 'the route changed without reloading').to.equal(appDocument);
+    });
+
+    cy.go('back');
+    cy.get('.worklist-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+
+    cy.go('forward');
+    cy.get('.schedule-list-page').should('be.visible');
+    cy.location('pathname').should('equal', '/one/schedule');
+    cy.document().should(document => {
+      expect(document, 'Back and Forward use the same app').to.equal(appDocument);
+    });
+  });
+
   specify('uses the History driver when Navigation API is unavailable', function() {
     cy
       .routesForDefault()

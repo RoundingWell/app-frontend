@@ -1,4 +1,7 @@
-const widgetTemplatePath = '/src/js/apps/patients/shared/widgets/widget-template.js';
+const componentCoveredAppFiles = [
+  '/src/js/apps/globals/app-frame/close-request.js',
+  '/src/js/apps/patients/shared/widgets/widget-template.js',
+];
 
 // Keep coverage collection in the plugin; defer only its report task in headless runs.
 export function deferCoverageReport(on, config) {
@@ -14,7 +17,7 @@ export function deferCoverageReport(on, config) {
           const coverage = JSON.parse(sentCoverage);
           for (const path of Object.keys(coverage)) {
             const sourcePath = `/${ path.replaceAll('\\', '/') }`;
-            if (/\/src\/js\/(?:apps|entities-service)\//.test(sourcePath) && !sourcePath.endsWith(widgetTemplatePath)) {
+            if (/\/src\/js\/(?:apps|entities-service)\//.test(sourcePath) && !componentCoveredAppFiles.some(file => sourcePath.endsWith(file))) {
               delete coverage[path];
             }
           }

@@ -133,6 +133,25 @@ context('Close Request Manager', function() {
     });
   });
 
+  specify('ignores absent layers without disarming an active layer', function() {
+    const close = cy.stub();
+
+    manager = testScope().own(new CloseRequestManager({ CloseWatcher: TestCloseWatcher }));
+    expect(Radio.request('close-request', 'close:top')).to.equal(false);
+
+    cy.tick(1).then(() => {
+      Radio.request('close-request', 'register', {}, close);
+      const watcher = watchers.at(-1);
+
+      Radio.request('close-request', 'unregister', {});
+      expect(watchers).to.have.length(1);
+      expect(watcher.destroy).not.to.have.been.called;
+
+      watcher.requestClose();
+      expect(close).to.have.been.calledOnce;
+    });
+  });
+
   specify('releases its watcher, pending close and Radio bindings on destruction', function() {
     const close = cy.stub();
 

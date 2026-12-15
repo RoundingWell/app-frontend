@@ -23,78 +23,36 @@ import { getFile } from 'support/api/files';
 import { getPatientField } from 'support/api/patient-fields';
 
 context('patient action page', { scrollBehavior: 'center' }, function() {
-  let cleanupStartup;
-
-  afterEach(function() {
-    const cleanup = cleanupStartup;
-    cleanupStartup = undefined;
-    return cleanup?.();
-  });
-
-  specify('cancels pending websocket startup when reloading an action', function() {
+  specify('subscribes after reloading while websocket startup is pending', function() {
     let releaseResponse;
-    let startupSignal;
     const responseGate = new Cypress.Promise(resolve => {
       releaseResponse = resolve;
     });
+    const initialRequest = cy.stub();
 
     cy.on('fail', error => {
       releaseResponse();
       throw error;
     });
-    cleanupStartup = () => {
-      releaseResponse();
-      if (startupSignal && !startupSignal.aborted) {
-        return cy
-          .get('@wsHandleMessage')
-          .should('have.been.calledWithMatch', { name: 'Subscribe' });
-      }
-    };
-
-    cy.on('window:before:load', win => {
-      const fetch = win.fetch.bind(win);
-      cy.stub(win, 'fetch').callsFake((url, options) => {
-        if (new URL(url, win.location.origin).pathname === '/api/websockets' && !startupSignal) {
-          startupSignal = options.signal;
-        }
-        return fetch(url, options);
-      });
-    });
 
     cy
-      .intercept({ method: 'GET', url: '/api/websockets*', times: 1 }, () => responseGate)
+      .intercept({ method: 'GET', url: '/api/websockets*', times: 1 }, () => {
+        initialRequest();
+        return responseGate;
+      })
       .routesForPatientAction()
       .visit('/patient/1/action/1')
       .wait('@routeAction');
 
-    cy
-      .get('.patient-action')
-      .should('be.visible')
-      .should(() => {
-        expect(startupSignal, 'websocket startup request').to.exist;
-        expect(startupSignal.aborted).to.be.false;
-      });
+    cy.get('.patient-action').should('be.visible');
+    cy.wrap(initialRequest).should('have.been.calledOnce');
+    cy.get('@wsHandleMessage').should('not.have.been.calledWithMatch', { name: 'Subscribe' });
 
-    cy
-      .window()
-      .then(win => {
-        win.addEventListener('beforeunload', () => {
-          releaseResponse();
-          expect(startupSignal.aborted, 'root unload cancels websocket startup').to.be.true;
-        }, { once: true });
-      });
+    cy.reload().wait('@routeAction');
 
-    cy
-      .reload()
-      .wait('@routeAction');
-
-    cy
-      .get('.patient-action')
-      .should('be.visible');
-
-    cy
-      .get('@wsHandleMessage')
-      .should('have.been.calledWithMatch', { name: 'Subscribe' });
+    cy.get('.patient-action').should('be.visible');
+    cy.get('@wsHandleMessage').should('have.been.calledWithMatch', { name: 'Subscribe' });
+    cy.then(releaseResponse);
   });
 
   specify('display patient action', function() {

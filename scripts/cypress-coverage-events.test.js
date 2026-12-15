@@ -55,11 +55,13 @@ test('report failures reject run completion instead of silently dropping coverag
   await assert.rejects(events['after:run'], /report failed/);
 });
 
-test('component coverage keeps the pure widget template compiler, but not app flows or entity services', () => {
+test('component coverage keeps close manager and widget compiler results, but not app flows or entity services', () => {
   const coverage = {
     '/workspace/src/js/apps/patients/example.js': { s: { 0: 1 } },
     'src/js/entities-service/actions.js': { s: { 0: 1 } },
     '/workspace/src/js/apps/patients/shared/widgets/widgets.js': { s: { 0: 1 } },
+    '/workspace/src/js/apps/globals/app-frame/root_views.js': { s: { 0: 1 } },
+    '/workspace/src/js/apps/globals/app-frame/close-request.js': { s: { 0: 1 } },
     'src/js/apps/patients/shared/widgets/widget-template.js': { s: { 0: 1 } },
     'C:\\workspace\\src\\js\\apps\\patients\\shared\\widgets\\widget-template.js': { s: { 0: 1 } },
     'C:\\workspace\\src\\js\\services\\sidebar.js': { s: { 0: 1 } },
@@ -81,7 +83,7 @@ test('component coverage keeps the pure widget template compiler, but not app fl
       coverageReport: () => null,
     });
     assert.equal(events.task.combineCoverage(JSON.stringify(coverage)), null);
-    const expected = testingType === 'component' ? Object.keys(coverage).slice(3) : Object.keys(coverage);
+    const expected = testingType === 'component' ? Object.keys(coverage).slice(4) : Object.keys(coverage);
     assert.deepEqual(Object.keys(collected), expected);
   }
 });

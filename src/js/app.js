@@ -63,7 +63,7 @@ const Application = App.extend({
     this.showView(rootView);
     this.configComponents();
     this.startServices();
-    this.setListeners();
+    listenToUserActivity();
   },
 
   configComponents() {
@@ -97,13 +97,6 @@ const Application = App.extend({
       modalSmallRegion: rootView.getRegion('modalSmall'),
     });
     new PatientModalService();
-  },
-
-  setListeners() {
-    listenToUserActivity();
-    window.addEventListener('beforeunload', /* istanbul ignore next: Unloading the window loses coverage reports */ () => {
-      this.stop();
-    });
   },
 
   async prepareStart(options, { signal }) {

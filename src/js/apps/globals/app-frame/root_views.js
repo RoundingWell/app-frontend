@@ -345,10 +345,6 @@ const RootView = CollectionView.extend({
       if (view.contains(target, testView)) return true;
     }
   },
-  onBeforeDestroy() {
-    this.closeRequestManager.destroy();
-    Radio.channel('top-region').stopReplying(null, null, this);
-  },
 });
 
 export {
