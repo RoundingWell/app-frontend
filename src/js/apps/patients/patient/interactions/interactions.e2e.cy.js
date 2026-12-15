@@ -141,7 +141,7 @@ context('patient interactions', function() {
       .finally(() => fixtures.cleanup());
   });
 
-  specify('shows SMS, mail, and email dispositions and keeps genuinely empty cards hidden', function() {
+  specify('shows SMS, legacy SMS, mail, and email dispositions and keeps genuinely empty cards hidden', function() {
     const patient = getPatient();
     const cases = [
       ['outbound', { disposition: '4th of July Text Blast' }],
@@ -160,16 +160,19 @@ context('patient interactions', function() {
       ['outbound', {}],
       ['inbound', null],
       ['outbound', { note: null, disposition: '' }],
+      // Evaluations still write the legacy `sms` channel.
+      ['outbound', { artifact_id: 'text-blast', disposition: 'Humana Text Blast' }, undefined, 'sms'],
+      ['outbound', { message: 'Referral outreach text.' }, 'Referral outreach text.', 'sms'],
       ['outbound', { artifact_id: 'mailer', disposition: 'Care Plan Mailer' }, undefined, 'mail'],
       ['outbound', { artifact_id: 'email', disposition: 'Halloween Email' }, undefined, 'email'],
       ['outbound', { artifact_id: 'mailer' }, undefined, 'mail'],
       ['outbound', { artifact_id: 'email', disposition: '' }, undefined, 'email'],
     ];
-    const channelLabels = { message: 'SMS', mail: 'Mail', email: 'Email' };
+    const channelLabels = { message: 'SMS', sms: 'SMS', mail: 'Mail', email: 'Email' };
     const messages = map(cases, ([direction, metadata, , channel = 'message'], index) => getInteraction({
       attributes: { channel, direction, metadata, occurred_at: `2026-09-24T10:${ String(index).padStart(2, '0') }:00Z` },
     }));
-    const [mail, email, mailWithoutDisposition, emailWithoutDisposition] = messages.slice(-4);
+    const [legacySms, , mail, email, mailWithoutDisposition, emailWithoutDisposition] = messages.slice(-6);
     const voicemail = getInteraction({
       attributes: { channel: 'voicemail', direction: 'outbound', occurred_at: '2026-09-24T11:00:00Z', metadata: { disposition: 'Left VM', note: 'Requested a callback.' } },
     });
@@ -228,6 +231,21 @@ context('patient interactions', function() {
     }
 
     cy
+      .get(`.patient-interactions__item time[datetime="${ legacySms.attributes.occurred_at }"]`)
+      .closest('.patient-interactions__item')
+      .scrollIntoView()
+      .within(() => {
+        cy
+          .get('.patient-interactions__marker use')
+          .should('have.attr', 'href', '#far-fa-paper-plane-top');
+
+        cy
+          .get('.patient-interactions__activity-description')
+          .should('contain', 'via SMS')
+          .and('not.contain', 'logged a call.');
+      });
+
+    cy
       .contains('.patient-interactions__item', 'Legacy SMS rejected by the carrier.')
       .find('.patient-interactions__send-error')
       .should('have.text', 'Not delivered to (615) 555-0190. Patient opted out of texts.');
@@ -251,7 +269,7 @@ context('patient interactions', function() {
       })
       .routePatientInteractions(fx => {
         // The widget hides texting changes, even when they are the newest.
-        fx.data = [messages[0], mail, email, ...map(['opted_out', 'off'], (texting, index) => getInteraction({
+        fx.data = [legacySms, mail, email, ...map(['opted_out', 'off'], (texting, index) => getInteraction({
           attributes: { channel: 'message', direction: 'inbound', metadata: { texting, phone_number: '+16155550111' }, occurred_at: `2026-09-24T12:0${ index }:00Z` },
           relationships: { message: getRelationship() },
         }))];
@@ -264,7 +282,7 @@ context('patient interactions', function() {
       .should('have.length', 3)
       .and($titles => {
         expect($titles.toArray().map(title => title.textContent)).to.deep.equal([
-          'Outbound Message • 4th of July Text Blast',
+          'Outbound Message • Humana Text Blast',
           'Outbound Message • Care Plan Mailer',
           'Outbound Message • Halloween Email',
         ]);
@@ -4595,7 +4613,7 @@ context('patient interactions', function() {
       .wait('@carePlanMessages')
       .its('request.url')
       .then(url => {
-        expect(new URL(url).searchParams.get('filter[channel]').split(',')).to.have.members(['message', 'email', 'mail', 'fax', 'portal']);
+        expect(new URL(url).searchParams.get('filter[channel]').split(',')).to.have.members(['message', 'sms', 'email', 'mail', 'fax', 'portal']);
       });
 
     cy

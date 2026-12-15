@@ -4,7 +4,7 @@ import { contains, flatten, isEmpty, uniq, values, without } from 'underscore';
 import { getUrl } from 'js/base/fetch';
 import BaseEntity from 'js/base/entity-service';
 
-import { _Model, Model, Collection, CHANNEL_GROUPS } from './entities/interactions';
+import { _Model, Model, Collection, CHANNEL_GROUPS, TEXT_CHANNELS } from './entities/interactions';
 
 function getFilter(actionId, flowId, channels) {
   const filter = {};
@@ -89,7 +89,7 @@ const Entity = BaseEntity.extend({
   },
   async fetchForActivity({ patientId, actionId, flowId, excludeTexts }, { signal }) {
     const allChannels = uniq(flatten(values(this.getChannelGroups())));
-    const channels = excludeTexts ? without(allChannels, 'message') : allChannels;
+    const channels = excludeTexts ? without(allChannels, ...TEXT_CHANNELS) : allChannels;
     const collection = await this.fetchByPatient({ patientId, actionId, flowId, channels, limit: 100 }, { signal });
 
     return collection.models;
