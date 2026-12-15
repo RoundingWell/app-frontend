@@ -1,0 +1,21 @@
+AGENTS.md
+  s_9ca6358ad2d312::t_9c1694b381d8fa 12,33
+test/README.md
+  s_9ca6358ad2d312::t_fdea7ae09af0a9 249-251,257-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ccfd0c425a7cc780488674ea1d94dc7358bbf24",
+  "prompts": {},
+  "sessions": {
+    "s_9ca6358ad2d312": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15d4cbfe-553a-45b6-8576-0b5fbdeaceca",
+        "model": "unknown"
+      },
+      "human_author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
