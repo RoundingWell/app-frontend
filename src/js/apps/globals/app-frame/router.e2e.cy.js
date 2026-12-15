@@ -215,7 +215,10 @@ context('named application routing', function() {
 
   specify('navigation readiness waits for the selected patient page', function() {
     const patient = getPatient();
+    const patientActionsPath = `/api/patients/${ patient.id }/actions`;
+    const closedPath = `/one/patient/${ patient.id }/workflow/closed`;
     let readyState;
+    let closedReady;
 
     cy
       .routesForPatientWorkflow()
@@ -223,61 +226,53 @@ context('named application routing', function() {
         fx.data = patient;
         return fx;
       })
-      .visit(`/patient/${ patient.id }/workflow`);
+      .visit(`/patient/${ patient.id }/workflow`)
+      .wait('@routePatientActions');
 
-    cy
-      .get('.workflow-page__loader')
-      .should('not.exist');
+    cy.get('.js-workflow-open.is-selected').should('exist');
+    cy.get('.workflow-page__loader').should('not.exist');
+
+    cy.intercept({ method: 'GET', pathname: patientActionsPath, times: 1 }, {
+      body: { data: [], included: [] },
+    }).as('closedActions');
 
     cy.window().then(win => {
-      navigationReady = new Cypress.Promise(resolve => {
-        win.navigation.addEventListener('navigatesuccess', () => {
+      const fetch = win.fetch.bind(win);
+      const responseGate = new Cypress.Promise(resolve => {
+        releaseResponse = resolve;
+      });
+
+      // Let Cypress finish the request normally. Hold only the response the app sees.
+      cy.stub(win, 'fetch').callsFake((url, options) => {
+        const response = fetch(url, options);
+        if (!releaseResponse || new URL(url, win.location.origin).pathname !== patientActionsPath) return response;
+        return response.then(result => responseGate.then(() => result));
+      });
+
+      closedReady = new Cypress.Promise(resolve => {
+        const captureReadiness = () => {
+          if (win.location.pathname !== closedPath) return;
+          win.navigation.removeEventListener('navigatesuccess', captureReadiness);
           readyState = {
             loading: !!win.document.querySelector('.workflow-page__loader'),
             selected: win.document.querySelector('.workflow-page__tab.is-selected')?.textContent.trim(),
           };
           resolve();
-        }, {
-          once: true,
-        });
+        };
+        win.navigation.addEventListener('navigatesuccess', captureReadiness);
       });
     });
 
-    cy
-      .intercept('GET', '/api/patients/**/actions*', req => {
-        return new Cypress.Promise(resolve => {
-          releaseResponse = () => {
-            req.reply({
-              body: {
-                data: [],
-                included: [],
-              },
-            });
-            resolve();
-          };
-        });
-      })
-      .as('heldClosedActions');
-
-    cy
-      .get('.js-workflow-closed')
-      .click();
-
-    cy
-      .get('.workflow-page__loader')
-      .should('be.visible');
-
-    cy.wrap(null).should(() => {
-      expect(releaseResponse, 'closed-page response is held').to.be.a('function');
-    });
-
-    cy.then(() => releaseResponse());
-
-    cy.wait('@heldClosedActions').then(() => {
+    cy.get('.js-workflow-closed').click();
+    cy.wait('@closedActions');
+    cy.get('.workflow-page__loader').should('exist');
+    cy.then(() => {
+      expect(readyState, 'browser navigation still waits for the closed page').to.be.undefined;
+      releaseResponse();
       releaseResponse = null;
-      return navigationReady;
     });
 
+    cy.then(() => closedReady);
     cy.then(() => {
       expect(readyState, 'page state when the browser completes navigation').to.deep.equal({
         loading: false,
@@ -285,25 +280,13 @@ context('named application routing', function() {
       });
     });
 
-    cy
-      .get('.workflow-page__tab.is-selected')
-      .should('contain', 'Closed');
+    cy.get('.workflow-page__tab.is-selected').should('contain', 'Closed');
 
-    cy.routePatientActions();
+    cy.go('back');
+    cy.get('.workflow-page__tab.is-selected').should('contain', 'Open');
 
-    cy
-      .go('back');
-
-    cy
-      .get('.workflow-page__tab.is-selected')
-      .should('contain', 'Open');
-
-    cy
-      .go('forward');
-
-    cy
-      .get('.workflow-page__tab.is-selected')
-      .should('contain', 'Closed');
+    cy.go('forward');
+    cy.get('.workflow-page__tab.is-selected').should('contain', 'Closed');
   });
 
   specify('retains route registration through rapid workspace changes and ignores obsolete startup failure', function() {
