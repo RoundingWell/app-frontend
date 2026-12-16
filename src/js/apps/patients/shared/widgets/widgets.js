@@ -7,7 +7,7 @@ import dayjs from 'dayjs';
 import 'scss/modules/buttons.scss';
 
 import compileWidgetTemplate from './widget-template';
-import InteractionsWidgetView from './interactions_view';
+import InteractionsWidgetView from './recent-interactions/recent-interactions_view';
 import MessagePatientWidgetView from './message-patient/message-patient_view';
 
 import './widgets.scss';
