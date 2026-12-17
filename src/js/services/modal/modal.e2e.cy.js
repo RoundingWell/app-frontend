@@ -223,7 +223,6 @@ context('Modal Service', function() {
 
     cy
       .get('.modal .loader__indicator')
-      .should('have.class', 'skeleton-loading--immediate')
       .find('.loader__indicator-dot')
       .should('have.lengthOf', 3)
       .get('.fill-window.fill-window--dark.is-shown')

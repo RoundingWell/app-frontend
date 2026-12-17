@@ -28,7 +28,7 @@ import 'scss/domain/patient-list.scss';
 import './schedule-list.scss';
 
 const CountLoadingView = View.extend({
-  className: 'schedule-list__count-skeleton skeleton-loading skeleton-loading--immediate',
+  className: 'schedule-list__count-skeleton skeleton-loading',
   attributes: {
     'aria-hidden': 'true',
   },
@@ -36,7 +36,7 @@ const CountLoadingView = View.extend({
 });
 
 const ListLoadingView = View.extend({
-  className: 'list-page__list schedule-list__skeleton skeleton-loading skeleton-loading--immediate',
+  className: 'list-page__list schedule-list__skeleton skeleton-loading',
   attributes: {
     'aria-busy': 'true',
     'aria-label': intl.patients.schedule.scheduleViews.loadingView.loadingActions,
