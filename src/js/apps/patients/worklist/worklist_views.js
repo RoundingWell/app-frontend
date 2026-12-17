@@ -220,7 +220,7 @@ const EmptyFindInListView = View.extend({
 });
 
 const CountLoadingView = View.extend({
-  className: 'worklist-list__count-skeleton skeleton-loading skeleton-loading--immediate',
+  className: 'worklist-list__count-skeleton skeleton-loading',
   attributes: {
     'aria-hidden': 'true',
   },
@@ -228,7 +228,7 @@ const CountLoadingView = View.extend({
 });
 
 const ListLoadingView = View.extend({
-  className: 'card-list worklist-list__skeleton skeleton-loading skeleton-loading--immediate',
+  className: 'card-list worklist-list__skeleton skeleton-loading',
   attributes() {
     return {
       'aria-busy': 'true',
