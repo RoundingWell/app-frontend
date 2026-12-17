@@ -88,7 +88,7 @@ const RecentInteractionsView = View.extend({
   className: 'patient-interactions-preview',
   template: hbs`
     <div data-content-region></div>
-    <button class="button button--outline widgets__form-widget js-all" type="button">{{far "right-left-large"}}<span>{{ @intl.patients.shared.widgets.recentInteractionsViews.interactionsTab }}</span></button>
+    <button class="button button--outline widgets__form-widget patient-interactions-preview__all-button js-all" type="button">{{far "right-left-large"}}<span>{{ @intl.patients.shared.widgets.recentInteractionsViews.interactionsTab }}</span></button>
   `,
   regions: { content: '[data-content-region]' },
   ui: { all: '.js-all' },
