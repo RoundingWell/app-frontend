@@ -33,7 +33,7 @@ const ImmediateLoadingHostView = GenericLoadingHostView.extend({
   regions: {
     loading: {
       el: '[data-loading-region]',
-      regionClass: PreloadRegion.extend({ timeout: 0 }),
+      regionClass: PreloadRegion.extend({ immediate: true }),
     },
   },
 });
