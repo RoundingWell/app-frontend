@@ -1,0 +1,24 @@
+scripts/cypress-coverage-events.js
+  h_0f06c286dda36f 1-4,20
+scripts/cypress-coverage-events.test.js
+  h_0f06c286dda36f 58,63-64,86
+src/js/apps/globals/app-frame/close-request.component.cy.js
+  h_0f06c286dda36f 136-154
+src/js/apps/globals/app-frame/root-shell.component.cy.js
+  h_0f06c286dda36f 1-23
+test/README.md
+  h_0f06c286dda36f 42-44
+test/support/component.js
+  h_0f06c286dda36f 17,48-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5906abd99a4e449f0b190c2436eb01c543b05815",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
