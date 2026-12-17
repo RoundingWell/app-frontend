@@ -59,7 +59,7 @@ context('PreloadRegion', function() {
   specify('renders a neutral indicator for generic loading states', function() {
     cy
       .mount(() => new GenericLoadingHostView())
-      .get('.loader__indicator.skeleton-loading--generic')
+      .get('.loader__indicator.skeleton-loading--delayed')
       .find('.loader__indicator-dot')
       .should('have.length', 3);
 
