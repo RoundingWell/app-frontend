@@ -8,7 +8,7 @@ import i18n from 'js/i18n';
 import { getInboundFrom, getInteractionChannelLabel, getInteractionIcon, getAppointmentStatusLabel, getMessageDisposition, getSenderName } from 'js/apps/patients/shared/interactions/display';
 import { InteractionsLoadingView, InteractionsErrorView } from 'js/apps/patients/shared/interactions/interactions-status_views';
 
-import './widgets.scss';
+import '../widgets.scss';
 import './recent-interactions.scss';
 
 const intl = i18n.patients.shared.widgets.recentInteractionsViews;
