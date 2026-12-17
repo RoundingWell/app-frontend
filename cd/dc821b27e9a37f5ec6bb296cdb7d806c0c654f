@@ -1,0 +1,32 @@
+src/js/apps/globals/app-frame/browser-support.e2e.cy.js
+  h_0f06c286dda36f 2-36
+src/js/app.js
+  h_0f06c286dda36f 66
+src/js/apps/patients/patient/action/action.e2e.cy.js
+  h_0f06c286dda36f 26,31,39-42,47-49,51,53-55
+src/js/apps/globals/app-frame/router.e2e.cy.js
+  h_0f06c286dda36f 218-219,221,229-230,232-237,240-255,261-262,266-271,275,283,285-286,288-289
+scripts/cypress-coverage-events.js
+  h_0f06c286dda36f 1-4,20
+scripts/cypress-coverage-events.test.js
+  h_0f06c286dda36f 58,63-64,86
+src/js/apps/globals/app-frame/close-request.component.cy.js
+  h_0f06c286dda36f 136-154
+src/js/apps/globals/app-frame/root-shell.component.cy.js
+  h_0f06c286dda36f 1-23
+test/README.md
+  h_0f06c286dda36f 42-44
+test/support/component.js
+  h_0f06c286dda36f 17,48-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cddc821b27e9a37f5ec6bb296cdb7d806c0c654f",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
