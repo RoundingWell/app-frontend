@@ -18,7 +18,7 @@ const LoadingView = View.extend({
       items: new Array(3).fill(null),
       skeletonClass: [
         'skeleton-loading',
-        this.getOption('variant') === 'generic' && this.getOption('timeout') !== 0 && 'skeleton-loading--generic',
+        this.getOption('variant') === 'generic' && this.getOption('timeout') !== 0 && 'skeleton-loading--delayed',
       ].filter(Boolean).join(' '),
     };
   },
