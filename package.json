@@ -121,7 +121,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
-    "@formatjs/intl": "^4.1.8",
+    "@formatjs/intl": "^6.2.1",
     "@mnjs/adapters": "5.2.0",
     "@roundingwell/care-ops-8x8": "workspace:*",
     "@roundingwell/care-ops-auth": "workspace:*",
