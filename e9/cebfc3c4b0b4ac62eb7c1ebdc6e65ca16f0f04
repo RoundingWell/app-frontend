@@ -1,0 +1,14 @@
+src/js/apps/globals/app-frame/router.e2e.cy.js
+  h_0f06c286dda36f 218-219,221,229-230,232-237,240-255,261-262,266-271,275,283,285-286,288-289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e9cebfc3c4b0b4ac62eb7c1ebdc6e65ca16f0f04",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
