@@ -1,14 +1,6 @@
-.skeleton-loading {
-  animation: skeleton-loading-reveal 1ms linear 500ms forwards;
+.skeleton-loading--delayed {
+  animation: skeleton-loading-reveal 1ms linear 700ms forwards;
   opacity: 0;
-}
-
-.skeleton-loading--generic {
-  animation-delay: 700ms;
-}
-
-.skeleton-loading--immediate {
-  animation-delay: 0ms;
 }
 
 .skeleton-loading__shape {

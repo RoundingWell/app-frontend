@@ -71,3 +71,7 @@
 .patient-interactions-preview__item--visit {
   --interaction-color: #{color(orange)};
 }
+
+.patient-interactions-preview__all-button {
+  margin-top: var(--space-3);
+}

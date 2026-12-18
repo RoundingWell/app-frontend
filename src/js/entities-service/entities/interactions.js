@@ -21,11 +21,8 @@ export function getInteractionAttributes(attributes) {
   return { ...omit(attributes, 'action_id', 'flow_id'), ...relationships };
 }
 
-// Evaluations still write the legacy `sms` channel; it shows as `message` until the backend cleanup.
-export const TEXT_CHANNELS = ['message', 'sms'];
-
 export const CHANNEL_GROUPS = {
-  messages: [...TEXT_CHANNELS, 'email', 'mail', 'fax', 'portal'],
+  messages: ['message', 'email', 'mail', 'fax', 'portal'],
   calls: ['voice', 'voicemail', 'video'],
   appointments: ['appointment'],
   visits: ['visit'],

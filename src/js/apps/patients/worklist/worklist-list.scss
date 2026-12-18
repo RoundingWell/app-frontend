@@ -77,6 +77,20 @@
   text-transform: uppercase;
 }
 
+.worklist-list__patient {
+  display: inline-flex;
+  flex-direction: column;
+
+  // Reserve the selected (500 weight) width so selection does not shift the row
+  &::after {
+    content: attr(data-name);
+    font-weight: 500;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
 .worklist-list__flow-context {
   align-items: baseline;
   appearance: none;
