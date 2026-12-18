@@ -1,0 +1,18 @@
+src/js/apps/globals/app-frame/default-route.e2e.cy.js
+  h_0f06c286dda36f 8-21,38-41,47-60,87-98,108-113,286-288,293-297,324-326,373-377,439-442
+src/js/apps/globals/app-frame/router.e2e.cy.js
+  h_0f06c286dda36f 428-446
+src/js/apps/patients/shared/interactions/date-control_view.js
+  h_0f06c286dda36f 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2d27a97d17b61d2a91895ce117e167d846459a51",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
