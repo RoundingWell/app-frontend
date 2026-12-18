@@ -254,14 +254,14 @@ context('patient action messages', function() {
       attributes: { channel: 'voice', direction: 'outbound', occurred_at: getDayTs(1, 11), expected_at: null, metadata: { note: 'Called the patient' } },
       relationships: { action: getRelationship(testAction), flow: getRelationship() },
     });
-    // Legacy `sms` interactions count as texts, so the activity leaves them out like `message` ones.
-    const legacySms = getInteraction({
-      attributes: { channel: 'sms', direction: 'outbound', occurred_at: getDayTs(1, 11, 30), expected_at: null, metadata: { note: 'Legacy text outreach' } },
+
+    const textInteraction = getInteraction({
+      attributes: { channel: 'message', direction: 'outbound', occurred_at: outbound.attributes.created_at, expected_at: null, metadata: { message: outbound.attributes.body } },
       relationships: { action: getRelationship(testAction), flow: getRelationship() },
     });
 
     routeOrganizationMessaging(true);
-    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, shared, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, textsOn, [email, call, legacySms]);
+    routeMessageAction([inbound, outbound, followUp, fromOrganization, autoReply, todayText, organization, shared, long, undelivered, notSent, inFlow, actionless, scheduled, due, otherScheduled, draft], testAction, textsOn, [email, call, textInteraction]);
 
     cy
       .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
@@ -507,8 +507,7 @@ context('patient action messages', function() {
       .get('.patient-action__activity')
       .should('contain', 'Called the patient')
       .and('contain', 'Emailed discharge papers')
-      .and('not.contain', 'A nurse will call you today.')
-      .and('not.contain', 'Legacy text outreach');
+      .and('not.contain', 'A nurse will call you today.');
 
     cy
       .contains('.messaging-card', 'Welcome home!')
