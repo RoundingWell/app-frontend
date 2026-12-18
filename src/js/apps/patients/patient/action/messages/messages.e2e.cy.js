@@ -1555,14 +1555,10 @@ context('patient action messages', function() {
       .first()
       .should('contain', 'Failed before sending');
 
-    // The calendar opens on the month shown in the header.
+    // Bring November messages into view before opening the sticky date control.
     cy
       .contains('.messaging-card', 'Text 30')
       .scrollIntoView();
-
-    cy
-      .get('.messaging-history__header-date .js-date-label')
-      .should('have.text', getDateLabel(texts[29].attributes.created_at));
 
     cy
       .get('.messaging-history__header-date .js-date-button')
@@ -1573,9 +1569,16 @@ context('patient action messages', function() {
       .click();
 
     cy
-      .get('.patient-interactions__calendar-modal .datepicker__days a')
-      .contains(/^3$/)
-      .click();
+      .get('.patient-interactions__calendar-modal')
+      .within(() => {
+        cy
+          .get('.datepicker__nav > span')
+          .should('have.text', 'Nov 2026');
+
+        cy
+          .contains('.datepicker__days a', /^3$/)
+          .click();
+      });
 
     cy
       .contains('.messaging-history__day', getDateLabel(texts[2].attributes.created_at))
