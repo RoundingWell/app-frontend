@@ -110,7 +110,7 @@ const ItemView = View.extend({
     this.showState();
   },
   onClick() {
-    Radio.trigger('event-router', 'clinician', this.model.id);
+    Radio.request('router', 'navigate:event', 'clinician', { clinicianId: this.model.id });
   },
   showState() {
     const isActive = this.model.isActive();

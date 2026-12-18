@@ -86,19 +86,31 @@ const MessageCardView = View.extend({
     const action = this.getWorkAction();
 
     if (!action) {
-      Radio.trigger('event-router', 'patient:flow', patientId, this.getOption('flow').id);
+      Radio.request('router', 'navigate:event', 'patient:flow', {
+        patientId,
+        flowId: this.getOption('flow').id,
+      });
       return;
     }
 
     const flow = action.getFlow();
+    const actionId = action.id;
     const entryTarget = { section: 'messages', messageId: this.model.id };
 
     if (!flow) {
-      Radio.trigger('event-router', 'patient:action', patientId, action.id, entryTarget);
+      Radio.request('router', 'navigate:event', 'patient:action', { patientId, actionId }, {
+        info: { entryTarget },
+      });
       return;
     }
 
-    Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id, entryTarget);
+    Radio.request('router', 'navigate:event', 'patient:flow:action', {
+      patientId,
+      flowId: flow.id,
+      actionId,
+    }, {
+      info: { entryTarget },
+    });
   },
 });
 

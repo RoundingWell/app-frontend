@@ -96,7 +96,8 @@ context('Modal Service', function() {
       .get('.modal')
       .should('have.attr', 'aria-label', 'Lower dialog')
       .find('.modal__close')
-      .focus();
+      .focus()
+      .should('be.focused');
 
     // Let the close watcher rearm before the next independent keypress.
     cy.window().then(win => new Cypress.Promise(resolve => win.setTimeout(resolve, 0)));

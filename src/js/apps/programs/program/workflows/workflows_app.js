@@ -32,7 +32,7 @@ export default App.extend({
     const actionDroplistMenu = new Backbone.Collection([
       {
         onSelect: () => {
-          Radio.trigger('event-router', 'program:action:new', this.program.id);
+          Radio.request('router', 'navigate:event', 'program:action:new', { programId: this.program.id });
         },
         icon: {
           type: 'far',
@@ -43,7 +43,7 @@ export default App.extend({
       },
       {
         onSelect: () => {
-          Radio.trigger('event-router', 'programFlow:new', this.program.id);
+          Radio.request('router', 'navigate:event', 'programFlow:new', { programId: this.program.id });
         },
         icon: {
           type: 'far',

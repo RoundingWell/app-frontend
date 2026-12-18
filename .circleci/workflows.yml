@@ -109,6 +109,9 @@ jobs:
       - run:
           name: Stylelint
           command: npm run stylelint
+      - run:
+          name: Shared runtime compatibility
+          command: node --test config/shared-runtime.test.js
 
   run-cypress:
     parameters:

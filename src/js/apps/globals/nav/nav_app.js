@@ -1,10 +1,9 @@
-import { compact, isEqual, noop, partial, defer } from 'underscore';
 import Backbone from 'backbone';
 import { Radio } from 'marionette';
 
 import localStore from 'js/utils/local-store';
 
-import RouterApp from 'js/base/routerapp';
+import App from 'js/base/app';
 
 import SearchApp from 'js/apps/globals/search/search_app';
 import StateModel from 'js/apps/globals/nav/nav_state';
@@ -22,15 +21,14 @@ const dashboardsNav = new Backbone.Model({
     icon: 'gauge',
     classes: 'app-nav__link-icon',
   }],
-  event: 'dashboards:all',
-  eventArgs: [],
+  routeName: 'dashboards:all',
 });
 
 const whatsNewMenu = new Backbone.Collection([{
   id: 'WhatsNew',
   text: i18n.mainNavDroplist.whatsNew,
   icon: { type: 'far', icon: 'circle-info' },
-  event: 'whats-new',
+  action: 'whats-new',
 }]);
 
 const adminNavMenu = new Backbone.Collection([
@@ -41,7 +39,7 @@ const adminNavMenu = new Backbone.Collection([
       type: 'far',
       icon: 'screwdriver-wrench',
     },
-    event: 'programs:all',
+    routeName: 'programs:all',
   },
   {
     id: 'CliniciansApp',
@@ -50,7 +48,7 @@ const adminNavMenu = new Backbone.Collection([
       type: 'far',
       icon: 'users-gear',
     },
-    event: 'clinicians:all',
+    routeName: 'clinicians:all',
   },
 ]);
 
@@ -62,8 +60,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'user',
       classes: 'app-nav__link-icon app-nav__link-icon--compact',
     }],
-    event: 'worklist',
-    eventArgs: ['owned-by'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'owned-by' },
   },
   {
     text: i18n.patientsAppNav.schedule,
@@ -72,8 +70,7 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'calendar-star',
       classes: 'app-nav__link-icon app-nav__link-icon--compact',
     }],
-    event: 'schedule',
-    eventArgs: [],
+    routeName: 'schedule',
   },
   {
     text: i18n.patientsAppNav.sharedBy,
@@ -82,8 +79,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
       icon: 'users',
       classes: 'app-nav__link-icon',
     }],
-    event: 'worklist',
-    eventArgs: ['shared-by'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'shared-by' },
   },
   {
     text: i18n.patientsAppNav.newPastDay,
@@ -99,8 +96,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--one',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['new-past-day'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'new-past-day' },
   },
   {
     text: i18n.patientsAppNav.updatedPastThree,
@@ -116,8 +113,8 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--three',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['updated-past-three-days'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'updated-past-three-days' },
   },
   {
     text: i18n.patientsAppNav.doneLastThirty,
@@ -133,15 +130,12 @@ const patientsAppWorkflowsNav = new Backbone.Collection([
         classes: 'app-nav__link-icon app-nav__link-icon--zero',
       },
     ],
-    event: 'worklist',
-    eventArgs: ['done-last-thirty-days'],
+    routeName: 'worklist',
+    routeParams: { worklistId: 'done-last-thirty-days' },
   },
 ]);
 
-export default RouterApp.extend({
-  // NOTE: Don't stop this app on no match
-  onNoMatch: noop,
-  startOnRoute: false,
+export default App.extend({
   channelName: 'nav',
   childApps: {
     search: SearchApp,
@@ -149,7 +143,6 @@ export default RouterApp.extend({
   radioRequests: {
     search: 'showSearch',
     setMinimized: 'setTemporarilyMinimized',
-    select: 'selectNav',
   },
   stateEvents: {
     'change:currentApp': 'onChangeCurrentApp',
@@ -167,12 +160,6 @@ export default RouterApp.extend({
     return new StateModel();
   },
   initialize() {
-    this.listenTo(Radio.channel('event-router'), 'default', () => {
-      defer(() => {
-        Backbone.history.navigate(this.getDefaultRoute(), { trigger: true });
-      });
-    });
-
     this._narrowQuery = window.matchMedia(NAV_COLLAPSE_QUERY);
     this._onNarrowQueryChange = () => {
       this.cancelHoverTimer();
@@ -237,47 +224,10 @@ export default RouterApp.extend({
     this.showMainNavDroplist();
     this.showBottomNavView();
   },
-  eventRoutes() {
-    const currentUser = Radio.request('bootstrap', 'currentUser');
-    const workspaces = currentUser.getWorkspaces();
+  selectRoute({ name, params, meta }) {
+    this.getState().set('currentApp', meta.nav);
 
-    const rootRoute = {
-      action: 'setWorkspace',
-      route: '',
-      root: true,
-    };
-
-    // Add a root route for each user workspace
-    return workspaces.reduce((routes, workspace) => {
-      const route = workspace.get('slug');
-      routes[`workspace:${ route }`] = {
-        action: partial(this.setWorkspace, route),
-        root: true,
-        route: [route, `${ route }/*route`],
-      };
-      return routes;
-    }, { 'root': rootRoute });
-  },
-  setWorkspace(slug, route) {
-    const workspace = Radio.request('workspace', 'current', slug);
-    const workspaceSlug = workspace && workspace.get('slug');
-
-    if (!workspaceSlug || route) return;
-
-    defer(() => {
-      this.replaceUrl(this.getDefaultRoute());
-    });
-  },
-  getDefaultRoute() {
-    const workspace = Radio.request('workspace', 'current');
-    const workspaceSlug = workspace.get('slug');
-
-    return `/${ workspaceSlug }/worklist/owned-by`;
-  },
-  selectNav(appName, event, eventArgs) {
-    this.getState().set('currentApp', appName);
-
-    const selectedNav = this.findNavItem(event, compact(eventArgs));
+    const selectedNav = this.findNavItem(name, params.worklistId);
 
     this.getState().set('selectedNav', selectedNav);
 
@@ -290,13 +240,13 @@ export default RouterApp.extend({
     });
     this.getView()?.finishHoverMotion();
   },
-  findNavItem(event, eventArgs) {
-    if (event === 'dashboards:all') return dashboardsNav;
+  findNavItem(routeName, worklistId) {
+    if (routeName === 'dashboards:all') return dashboardsNav;
 
     return patientsAppWorkflowsNav.find(model => {
       return (
-        model.get('event') === event
-        && isEqual(model.get('eventArgs')[0], eventArgs[0])
+        model.get('routeName') === routeName
+        && model.get('routeParams')?.worklistId === worklistId
       );
     });
   },
@@ -474,7 +424,8 @@ export default RouterApp.extend({
           id: workspace.id,
           text: workspace.get('name'),
           icon: { type: 'far', icon: 'window' },
-          event: `workspace:${ workspace.get('slug') }`,
+          routeName: 'workspace',
+          routeParams: { workspace: workspace.get('slug') },
         };
       }),
     );

@@ -59,7 +59,10 @@ export default App.extend({
     if (!isSaved) return;
 
     this.actions.add(action);
-    Radio.trigger('event-router', 'patient:action', this.patient.id, action.id);
+    Radio.request('router', 'navigate:event', 'patient:action', {
+      patientId: this.patient.id,
+      actionId: action.id,
+    });
   },
   handleStartFailure(error) {
     this.showView(new MessagePatientErrorView());

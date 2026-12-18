@@ -1,8 +1,8 @@
 import { Radio } from 'marionette';
 
-import SubRouterApp from 'js/base/subrouterapp';
-
 import { PROGRAM_BEHAVIORS } from 'js/static';
+
+import RouteApp from 'js/base/route-app';
 
 import WorkflowsApp from 'js/apps/programs/program/workflows/workflows_app';
 import ActionApp from 'js/apps/programs/program/action/action_app';
@@ -13,30 +13,31 @@ import { LayoutView } from 'js/apps/programs/program/program_views';
 import { SidebarView } from 'js/apps/programs/program/sidebar/sidebar-views';
 import { LoadingView } from 'js/regions/preload_region';
 
-export default SubRouterApp.extend({
-  routeScope: ['programId'],
+export default RouteApp.extend({
+  routes: {
+    '': {
+      name: 'program:details',
+      handler: 'showWorkflows',
+    },
+    'action/:actionId': {
+      name: 'program:action',
+      handler: 'startProgramAction',
+    },
+    'action': {
+      name: 'program:action:new',
+      handler: 'startProgramAction',
+    },
+    'flow': {
+      name: 'programFlow:new',
+      handler: 'startFlowSidebar',
+    },
+  },
+
   childApps: {
     action: ActionApp,
     workflows: WorkflowsApp,
     programSidebar: ProgramSidebarApp,
     flowSidebar: FlowSidebarApp,
-  },
-
-  routeActions: {
-    'program:details': 'showWorkflows',
-    'program:action': 'startProgramAction',
-    'program:action:new': 'startProgramAction',
-    'programFlow:new': 'startFlowSidebar',
-  },
-
-  currentAppOptions() {
-    return {
-      program: this.program,
-    };
-  },
-
-  onBeforeStartRoute() {
-    this.getChildApp('action').stop();
   },
 
   onBeforeStart() {
@@ -54,42 +55,50 @@ export default SubRouterApp.extend({
 
     this.showSidebar();
 
-    this.startCurrentRoute();
-
     this.showView();
   },
 
-  showWorkflows() {
-    return this.startCurrent('workflows', {
-      region: this.getView().getRegion('content'),
+  onBeforeRoute() {
+    this.getChildApp('action').stop();
+  },
+  handleRouteError(error, match) {
+    this.getChildApp('action').handleStartFailure();
+    return this.showWorkflows(match);
+  },
+
+  showWorkflows({ signal }) {
+    return this.switchTo('workflows', {
+      signal,
+      restart: true,
+      options: {
+        program: this.program,
+        region: this.getView().getRegion('content'),
+      },
     }).catch(error => {
-      Radio.trigger('event-router', 'unknownError', error?.response?.status);
+      Radio.request('app', 'show:unknownError', error?.response?.status);
     });
   },
 
-  onRouteError() {
-    this.getChildApp('action').handleStartFailure();
-    return this.showWorkflows();
-  },
-
-  async startProgramAction(programId, actionId) {
+  async startProgramAction({ params: { programId, actionId }, signal }) {
     const actionApp = this.getChildApp('action');
-    const routeContext = this.getCurrentRoute();
-    actionApp.stop();
 
-    const started = await actionApp.start({ actionId, programId });
+    const started = await actionApp.start({
+      actionId,
+      programId,
+    });
 
-    if (!started || this.getCurrentRoute() !== routeContext || !this.isRunning()) return;
+    if (!started || signal.aborted) return;
 
-    this.editList(actionApp.action);
+    this.editList(actionApp.action, signal);
   },
 
   // Triggers event on started workflow for marking the edited item
-  editList(item) {
+  editList(item, signal) {
     const workflows = this.getChildApp('workflows');
 
     if (!workflows.isRunning()) {
-      this.showWorkflows().then(current => {
+      this.showWorkflows({ signal }).then(current => {
+        if (signal.aborted) return;
         current?.triggerMethod('edit:item', item);
       });
       return;
@@ -98,8 +107,7 @@ export default SubRouterApp.extend({
     workflows.triggerMethod('edit:item', item);
   },
 
-  async startFlowSidebar(programId) {
-    const routeContext = this.getCurrentRoute();
+  async startFlowSidebar({ params: { programId }, signal }) {
     const flow = Radio.request('entities', 'programFlows:model', {
       _program: { id: programId, type: 'programs' },
       _owner: null,
@@ -112,9 +120,9 @@ export default SubRouterApp.extend({
 
     const started = await Radio.request('sidebar', 'start', flowSidebar, { flow });
 
-    if (!started || this.getCurrentRoute() !== routeContext) return;
+    if (!started || signal.aborted) return;
 
-    this.editList(flow);
+    this.editList(flow, signal);
   },
 
   showSidebar() {

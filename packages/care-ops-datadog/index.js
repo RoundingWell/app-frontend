@@ -37,6 +37,8 @@ export function initLogs({ env, clientToken, service, version, organization }) {
  * @param {string} opts.applicationId
  * @param {string} opts.service
  * @param {string} opts.version
+ * @param {boolean} [opts.trackViewsManually=false]
+ * @returns {Function|undefined} View starter when manual tracking is enabled.
  */
 export function initRum({
   env,
@@ -44,6 +46,7 @@ export function initRum({
   applicationId,
   service,
   version,
+  trackViewsManually = false,
 }) {
   datadogRum.init({
     env,
@@ -51,6 +54,7 @@ export function initRum({
     applicationId,
     service,
     version,
+    trackViewsManually,
     workerUrl,
     useSecureSessionCookie: true,
     usePartitionedCrossSiteSessionCookie: true,
@@ -76,6 +80,8 @@ export function initRum({
     },
   });
   rumReady = true;
+
+  if (trackViewsManually) return options => datadogRum.startView(options);
 }
 
 export function setUser(attrs) {

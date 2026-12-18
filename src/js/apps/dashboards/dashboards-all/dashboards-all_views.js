@@ -19,7 +19,7 @@ const ItemView = View.extend({
     'click': 'click',
   },
   onClick() {
-    Radio.trigger('event-router', 'dashboard', this.model.id);
+    Radio.request('router', 'navigate:event', 'dashboard', { dashboardId: this.model.id });
   },
 });
 

@@ -39,7 +39,7 @@ export default App.extend({
     const attrs = model.isEditable() ? model.attributes : { npi: model.get('npi') };
 
     this.clinician.save(attrs).then(() => {
-      Radio.trigger('event-router', 'clinician', this.clinician.id);
+      Radio.request('router', 'navigate:event', 'clinician', { clinicianId: this.clinician.id });
     }, ({ responseData }) => {
       const errors = this.clinician.parseErrors(responseData);
       this.getView().getChildView('content').showErrors(errors);

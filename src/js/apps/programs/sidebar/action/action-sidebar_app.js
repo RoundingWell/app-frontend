@@ -89,11 +89,17 @@ export default App.extend({
           const programFlow = this.action.getProgramFlow();
 
           if (programFlow) {
-            Radio.trigger('event-router', 'programFlow:action', programFlow.id, this.action.id);
+            Radio.request('router', 'navigate:event', 'programFlow:action', {
+              flowId: programFlow.id,
+              actionId: this.action.id,
+            });
             return;
           }
 
-          Radio.trigger('event-router', 'program:action', this.action.getProgram().id, this.action.id);
+          Radio.request('router', 'navigate:event', 'program:action', {
+            programId: this.action.getProgram().id,
+            actionId: this.action.id,
+          });
         });
       return;
     }

@@ -1,253 +1,148 @@
-# Routing: RouterApp and SubRouterApp
+# Application routing
 
-How URL routing maps to running apps in this codebase. Read this before changing
-`src/js/base/routerapp.js`, `src/js/base/subrouterapp.js`, or any application route
-definitions.
+Use the published `@mnjs/router` package with this app's Marionette runtime.
+Read its installed [README](../../../node_modules/@mnjs/router/readme.md) and
+[design/API reference](../../../node_modules/@mnjs/router/DESIGN.md) for library
+contracts. This document covers application policy.
 
-## Responsibilities
+## Ownership
 
-- **RouterApp** (`src/js/base/routerapp.js`) — owns URL ↔ event mapping for a
-  top-level area (Patients, Programs, Clinicians, Dashboards, Forms, Nav, Error).
-  It registers routes with the local EventRouter, builds a normalized route
-  context on each match, manages the single current child app, and fires the
-  `before:appRoute` / `appRoute` lifecycle hooks.
-- **AppFrameApp** (`src/js/apps/globals/app-frame/app-frame_app.js`) — owns the
-  persistent navigation and a workspace content Application. Workspace switches
-  refresh navigation controls without stopping or removing the navigation shell.
-  Its shared child selector cancels superseded workspace activation; WorkspaceApp
-  receives the selected workspace explicitly and owns the data-loading signal.
-- **WorkspaceApp** (`src/js/apps/globals/app-frame/workspace_app.js`) — owns the
-  transient sidebar and area RouterApps. It reloads workspace data and replaces
-  those routers on workspace changes, supplies their workspace slug, and forwards
-  route transitions to navigation, sidebar, and latest-list services.
-- **SubRouterApp** (`src/js/base/subrouterapp.js`) — a child app that dispatches a
-  route to a local handler without owning any URLs. It carries declarative scope
-  identity, retains the latest route while loading, and re-dispatches after its
-  async startup completes.
-- **page App** — a plain `js/base/app` (e.g. worklist, schedule, dashboard, form).
-  It renders a view and has no route dispatch or scope. RouterApp starts these via
-  `startCurrent` and never asks them for a route or scope.
+- `router.js` creates the shared Router and declares root, error and workspace
+  URLs. WorkspaceService resolves explicit slugs against current clinician
+  memberships. Only startup uses the stored or first workspace as a fallback
+  for root or error recovery.
+  Features declare their own `routes` alongside `childApps`.
+- `areas.js` lists feature permissions, navigation identities and loaders. It
+  loads permitted feature classes in the established stylesheet order and
+  compiles their native route tables without constructing UI instances.
+- AppFrame owns that session registration, which owner destruction unmounts.
+  Root constructs a fresh AppFrame for startup; Retry reloads the page.
+  Workspace changes do not replace the table.
+- Root installs the routing observers and owns History, Latest List and Router
+  Radio before starting AppFrame. AppFrame selects the workspace and updates
+  its Nav child. Reading the current workspace does not select or persist one.
+- WorkspaceApp borrows the content Region and owns area selection and sidebar
+  cleanup. It fetches workspace data before constructing area apps, because
+  they capture workspace-specific stores and filters. Switching workspaces
+  destroys those area instances.
+- Native `mount` entries then select resource shells and call their local leaf
+  handlers. The patient mount supplies the `patient` namespace. Aliases that
+  introduce patient IDs stay outside that mount.
+- Restricted features are not loaded or registered. Their direct URLs show
+  not-found; their absent names are ignored by the event bridge. Server-side
+  authorization remains independent.
 
-## Route definitions (RouterApp `eventRoutes`)
+`RouteApp` only supplies the app's cleanup-error reporter. Use `select` for
+terminal pages, `mount` for nested route tables, and `switchTo` for explicit domain
+operations. Programs List, Dashboard List/Detail and Schedule use `restart: true`
+to refetch on dispatch. Region and path-parameter options come from
+RouteApplication. Features own domain loading, sidebars and failure presentation.
 
-```js
-eventRoutes: {
-  'patient:workflow': {
-    action: 'showPatient',          // method name or function (positional handler)
-    route: [                        // first route is canonical
-      'patient/:id/workflow',
-      'patient/:id/legacy-alias',
-    ],
-    // root: true,                  // skip the workspace-slug prefix
-    meta: { isList: true },         // behavioral flags live under meta
-  },
-}
-```
+PatientsApp announces the incoming patient ID, or null for a list, in
+`onBeforeRoute` before outgoing patient teardown. This updates dialer patient-link
+filtering immediately; it does not change calls or WebSocket subscriptions. Area
+stop still clears the dialer context. Only patient-mount startup 410 errors map
+to Not Found; Schedule keeps its ordinary error reporting.
 
-Structural fields: `action`, `route`, `root`. Behavioral flags go under `meta`
-(`isList`). `action` is a method name (resolved on the RouterApp)
-or a function; `route` is a string or a non-empty array of alias strings; non-root
-routes are prefixed with the `workspaceSlug` supplied by WorkspaceApp, so they must not
-begin with `/`.
+## Startup, completion and errors
 
-### Aliases
+Use native Navigation only when it exposes `NavigateEvent.signal`; Safari
+26.0–26.2 uses the History driver. If `URLPattern` is absent, the main
+entrypoint loads the polyfill before importing the app. Native `URLPattern`
+skips that import. The independent PDF formservice entry never requests the
+polyfill. Other shared router APIs are not polyfilled.
 
-`route` may be an array. Every alias is registered (each prefixed with the workspace
-slug unless `root`), and the **first** alias is canonical for URL generation
-(`translateEvent` / `replaceRoute`). EventRouter supports this natively.
+AppFrame starts Nav in its start hook. Root awaits AppFrame's session startup:
+AppFrame loads the permitted area classes, prepares the initial WorkspaceApp,
+registers area routes, and starts the Router last. WorkspaceApp owns the data
+fetch during startup and later navigation, and starts SidebarService with the
+borrowed Region in its start hook. The first Match reuses the running workspace
+by key. Legacy redirects do not delay application startup once routing is
+active.
 
-The local EventRouter is a Backbone.Router adapter. RouterApp supplies the
-application's `event-router` Radio channel; the adapter must not import or bridge
-a separate Radio singleton.
+Feature import failure stops startup before workspace preparation. Root presents
+an initial startup failure at the current URL using Account Setup
+for 403 or Startup Retry otherwise. It does not start routing after a failed
+preparation. Normal route failures keep their route or operation's error policy.
 
-Non-canonical aliases exist only to keep old bookmarks working during a stated
-compatibility window. The patient app carries three — `patient/dashboard/:id`,
-`patient/archive/:id`, and `patient/archive/:id/action/:actionId` — supported
-until September 2, 2027. New code, and routine test setup, must use the
-canonical route or the event name; a legacy alias appears only in the one
-compatibility spec that proves the aliases still route.
+Return required route work explicitly and check Match authority after awaited
+domain work. Program action sidebars and workflow lists have independent lifetimes;
+route completion waits for the action model, not their presentation. Handle mounted startup
+failures through `handleRouteError` with `phase: 'start'`; unexpected detail
+failures retain their rejection instead of entering startup recovery.
 
-### Patient flow action targets
+Patient Interactions is an independently retained child because it owns its
+loading/error shell and refreshes itself. Selecting it does not wait for the
+first filtered list to render. Other patient content uses normal selection.
 
-`patient:flow:focus` generates `patient/:patientId/flow/:flowId/focus/:actionId`.
-It opens the flow page and focuses the matching action after the list attaches.
-PatientApp passes `focusActionId` separately from action-detail context. A target
-missing from the fetched flow collection leaves the normal flow page visible.
-Direct loads, refresh, and browser history apply the URL target on each page
-activation; live updates do not reapply it. Plain `patient:flow` links have no
-target. `patient:flow:action` continues to open the action detail page.
+A legacy flow redirect looks up the flow with the destination workspace header
+before AppFrame selects that workspace. A failed lookup clears the area and sidebar
+without starting Patients solely to clear it. Root sends committed Matches to
+ErrorApp, which claims the global error destinations. For those commits Root asks
+AppFrame to clear the area and sidebar without preparing a workspace. The
+outgoing patients area releases its dialer context through its stop hook.
 
-## Route context
+## Navigation callers
 
-Each match is normalized before any hook runs:
+Radio navigation takes a registered route name and named parameters. The shared
+service fills the current workspace when the route needs one and the caller
+omits it. Keep transient worklist and action context in `options.info`; use
+`root` to choose the default destination and `notFound` with `history: 'replace'`
+to replace an invalid URL. Focus and scroll are manual because Views own them.
+`Radio.request('app', 'show:unknownError', status)` uses Root's existing app
+channel, which is available before bootstrap. Root notifies `app-error` listeners
+synchronously before requesting `unknownError` navigation with `info.status`.
+The notification still runs when routing has not started; no commands are queued.
 
-```js
-{
-  event,            // 'patient:workflow'
-  eventArgs,        // ['patient-id', ...] — positional, as the action receives them
-  definition: { action, route, root, meta },
-}
-```
+`Radio.request('router', 'navigate', name, params, options)` returns the original
+completion promise. `navigate:event` ignores unavailable route names and
+observes fire-and-forget rejection using a
+per-call reporting function. Root delegates routed errors to that function; the
+completion observer handles failures that never reached routing. The function is
+transient and never stored in browser history. Startup failures never enter
+the route error reporter.
 
-- `getCurrentRoute()` returns this object; `getCurrentRouteMeta()` returns its `meta`.
-- `before:appRoute` and `appRoute` receive the RouterApp followed by the context
-  object: `(router, routeContext)`.
-- Action handlers still receive **positional** arguments (`showPatient(patientId)`).
+HistoryService calls the shared Router directly for Back, with the caller's
+synchronous empty-history fallback. It observes completion and emits modal cleanup
+when a changed URL commits, before awaiting destination readiness. Same-URL
+refreshes keep overlays. Only committed Matches emit those notifications; rejected
+Back completion is still observed and reported. HistoryService keeps no separate
+stack. LatestListService stores the committed list's name,
+non-workspace parameters, query and transient options for Back to List. That
+command opens the list in the current workspace; it is not browser Back.
 
-Side-effect order during an area route transition (deliberate — the current route
-is set first so it is observable in `before:appRoute`):
+Automatic notFound recovery uses replacement history to avoid retry loops on
+Back. Ordinary navigation and unknownError retain their normal history behavior;
+unknownError also represents background errors on otherwise valid pages.
 
-```text
-set current route → before:appRoute
-  → WorkspaceApp selects nav, stops sidebar, applies latest-list metadata
-  → action handler → appRoute
-```
+## Compatibility
 
-Router-specific `onBeforeAppRoute` / `onAppRoute` hooks use the same
-`(router, routeContext)` signature. Root/workspace routing in `NavApp` and global
-error routing are not coordinated by WorkspaceApp because they are not area routers
-instantiated through `WorkspaceApp.initRouter()`.
+The three patient dashboard/archive aliases remain through September 2, 2027.
+Use native named redirect objects; omitted parameters, query and hash are
+forwarded by the package. Root/workspace and resolved legacy-flow redirects
+explicitly clear query/hash to retain this app's default destinations.
 
-## Route failures
+The PDF formservice remains a separate Backbone-router entry point. The main
+app dynamically imports the official History driver only when needed and checks
+other required APIs before importing the application. The History-only chunk is
+excluded from eager preload and service-worker precache; runtime script caching
+can retain it after use. First offline use requires a previously cached copy.
+Preserve shared/domain stylesheet order when changing area loads.
 
-Return the activation promise from top-level route handlers. Put user-facing error
-presentation in `onRouteError(error, routeContext)`: RouterApp invokes it only for
-the current route, including failures that finish cleanup after navigation.
-Avoid duplicating route-identity checks in individual handler catches. If an error
-hook starts asynchronous reporting, handle that promise's rejection explicitly.
+The main app starts its manual Datadog view before auth, then the Root Application
+forwards committed Router Matches before destination handlers fetch data. Both
+drivers use changed pathnames as view boundaries and stable route names for later
+views. Query, fragment and same-URL refreshes keep the current view. Committed
+legacy redirects retain their intermediate attribution, including failures.
+Persisted pageshow renews the view and coalesces a matching routed restoration.
+Older shared bundles that return no view starter from `initRum` keep automatic
+SDK tracking, as do shared forms. PDF formservice initialization is unchanged.
+HistoryService's full-href Radio notifications remain independent.
+Query-only native URL context and Back destination duplicate reporting remain
+separate limitations. Do not mirror history or add global error deduplication.
 
-## Scope identity (which child is "the same")
+## Tests
 
-Every `SubRouterApp` reached through `RouterApp.startRoute()` declares a `routeScope`:
-
-```js
-routeScope: ['patientId']   // PatientApp
-routeScope: ['flowId']      // PatientFlowApp, ProgramFlowApp
-routeScope: ['programId']   // ProgramApp
-routeScope: []              // CliniciansAllApp — always "the same" instance
-```
-
-An omitted or non-array `routeScope` is an error; use `[]` for a global scope.
-`getRouteScope(options = {})` returns `pick(options, routeScope)`. RouterApp compares
-scope objects with `isEqual` — **never** the full startup options:
-
-- **Same app + equal scope** → reuse the selected child; forward the newest route
-  and start it if it was stopped.
-- **Different app or scope** → stop the current child and start the replacement.
-
-Scope identity is workspace/resource identity, **not** route-specific detail. Put the
-ID that determines "same workspace" in `routeScope` (the patient, the flow). Do not
-put action IDs or sub-route detail there — those change within a scope and must not
-force a restart.
-
-`startCurrent()` is the unconditional path (always stop + start); it does not consult
-scope. Plain page Apps are always started this way.
-
-## Loading and dispatch (SubRouterApp)
-
-A `SubRouterApp` separates "record the route" from "dispatch the route":
-
-- `setCurrentRoute(routeContext)` / `getCurrentRoute()` — RouterApp sets the route on
-  the child before starting it, so it is available throughout preparation and
-  startup. Read route data via `getCurrentRoute().eventArgs`;
-  do **not** read `currentRoute` from startup options.
-- `startRoute(routeContext, options)` — records the newest route and passes options
-  to the idempotent Application `start()`. A stable active run dispatches the route;
-  while loading, the newest route waits for successful activation and
-  is dispatched once by that run's `onStart()`. A later stop invalidates pending
-  route dispatch, so route and stop ordering remains latest-intent-wins.
-- `startCurrentRoute()` — synchronously dispatches the current route to its
-  `routeActions` handler. **Subclasses call this from `onStart()` after building
-  their shell.**
-
-This is why same-scope navigation arriving during an in-flight load does not restart
-the app: the route is retained and dispatched once `onStart` runs.
-
-```js
-onStart(app, options, data) {
-  // build the shared shell / set views
-  this.startCurrentRoute();
-}
-```
-
-`routeActions` (not `eventRoutes`) maps a route event to a local dispatch handler:
-
-```js
-routeActions: {
-  'patient:flow:action': 'showAction',
-  'patient:flow': 'showFlow',
-}
-```
-
-## Stop and restart
-
-Both router classes use the internal `RouteBaseApp` base for child selection.
-It has no URL, Radio-channel, resource-scope comparison, or error-presentation
-policy. Keep those concerns in the routing adapters and application subclasses;
-this boundary allows future extraction without adding a second routing backend.
-
-- Selection stops the previous child synchronously before starting the replacement.
-  Startup remains asynchronous, and only the newest selection can complete.
-- Owner stop, restart, and destroy invalidate pending selection even when the owner
-  is already stopped. A failed child startup stops partially started descendants
-  before clearing the selection. Cleanup errors are reported separately through
-  `child:cleanup:error`; callers receive the original activation error.
-- Navigation permission and required saves happen before teardown. Synchronous
-  teardown failures abort the operation. Failed cleanup retains the selected child
-  so a later selection can retry teardown.
-- RouterApp stops its selected child synchronously and starts it asynchronously.
-  A newer route cancels prior preparation.
-- Route children are registered as owned Application instances. Owner stop and
-  destruction clean them up; RouterApp clears its selection after its own stop.
-  A selected child that stopped independently is restarted when the next matching
-  route arrives.
-- Area routers register their children explicitly and supply per-route startup
-  data through the Application lifecycle. Keep ownership and startup data together
-  when extending a route tree.
-- A `SubRouterApp` owns its current route in Marionette state and re-dispatches it
-  after restarting. For framework lifecycle contracts, use the upstream
-  `marionette` skill.
-
-## Async ownership
-
-For preparation, startup results, and cancellation signals, use the installed
-package's `node_modules/marionette/docs/api/application.md`. Route dispatch stays synchronous — do not add another async
-layer. Route handlers should return their activation promise. Route completion
-notifications still fire synchronously after invoking the handler; they do not
-mean that async content is ready. Synchronous throws and returned async failures are observed through
-`onRouteError(error, routeContext)` (the browser error channel by default, also observed by Datadog), including initial
-SubRouterApp dispatch from `onStart`. Domain handlers may handle expected errors
-before returning. Radio dispatch remains synchronous.
-
-## Common mistakes
-
-- Putting route-specific IDs (action IDs, sub-route detail) in `routeScope`. Scope is
-  resource identity; extra keys force needless restarts or block legitimate ones.
-- Reading `currentRoute` from startup options. Use `getCurrentRoute()`.
-- Forgetting `startCurrentRoute()` in a `SubRouterApp`'s `onStart()` — the route never
-  dispatches.
-- Accessing the private `_routes` / `_currentRoute` instead of `getCurrentRoute()` /
-  `getCurrentRouteMeta()`.
-- A non-root `route` beginning with `/` (the workspace slug is prepended, producing a
-  double slash).
-- Leaving `isList` at the top level of a definition instead of
-  under `meta` (silently stops updating the latest-list history).
-- Adding global shell effects directly to RouterApp. WorkspaceApp owns nav selection,
-  transient-sidebar cleanup, and latest-list metadata handling for area routes.
-
-## AI checklist for adding or changing a route
-
-1. Add/extend the `RouterApp` `eventRoutes` entry: `action`, `route` (string or alias
-   array), and `meta` for any behavioral flag. Keep IDs out of `meta`.
-2. Declare static children with `childApps`; use `addChildApp()` for configured or
-   dynamically created instances. Implement the positional
-   action handler and return `startRoute(appName, options)` (scoped child) or
-   `startCurrent(appName, options)` (plain page app).
-3. If the child is a `SubRouterApp`: declare `routeScope`, add the event to
-   `routeActions`, read route data via `getCurrentRoute()`, and call
-   `startCurrentRoute()` in `onStart()`.
-4. Do not change existing URLs unless that is the explicit task.
-5. Add/extend specs in `src/js/base/*.component.cy.js` for generic base-class behavior
-   and E2E scenarios for the affected application flow. Use the focused Cypress
-   commands and full-suite validation boundary in [AGENTS.md](../../../AGENTS.md#validation),
-   plus `npm run lint`.
+Keep service adapter contracts beside their services and user journeys in feature
+E2E specs. Router matching, keys, redirects and driver conformance are
+owned by the upstream package; this repository has no separate router test suite.

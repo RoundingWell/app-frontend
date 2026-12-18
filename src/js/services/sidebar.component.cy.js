@@ -190,9 +190,7 @@ context('Sidebar Service', function() {
   specify('cleans failed preparation and reports its error', async function() {
     const { app: service } = mountService();
     const onError = cy.stub();
-    const channel = Radio.channel('event-router');
-    channel.on('unknownError', onError);
-    scope.defer(() => channel.off('unknownError', onError));
+    scope.reply(Radio, 'app', 'show:unknownError', onError);
     await service.start();
 
     for (const error of [{ response: { status: 503 } }, new Error('Failed preparation')]) {

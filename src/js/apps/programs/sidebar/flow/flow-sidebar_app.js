@@ -59,7 +59,7 @@ export default App.extend({
   onSave({ model }) {
     if (model.isNew()) {
       this.flow.saveAll(model.attributes).then(() => {
-        Radio.trigger('event-router', 'programFlow', this.flow.id);
+        Radio.request('router', 'navigate:event', 'programFlow', { flowId: this.flow.id });
       });
       return;
     }
@@ -71,7 +71,7 @@ export default App.extend({
       onSubmit: () => {
         this.flow.destroy({ wait: true })
           .then(() => {
-            Radio.trigger('event-router', 'program:details', this.flow.getProgram().id);
+            Radio.request('router', 'navigate:event', 'program:details', { programId: this.flow.getProgram().id });
           })
           .catch(({ responseData }) => {
             Radio.request('alert', 'show:apiError', responseData);
