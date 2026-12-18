@@ -1,0 +1,18 @@
+eslint.config.mjs
+  h_0f06c286dda36f 122-123
+package-lock.json
+  h_0f06c286dda36f 73,7728-7730,7734-7742,7745,7748-7754,7756-7758,7768-7783,9982-9995,13290-13302,13667-13673
+package.json
+  h_0f06c286dda36f 96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e2b0c3c08231d362bfdbd778c57c00e74e55d06",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
