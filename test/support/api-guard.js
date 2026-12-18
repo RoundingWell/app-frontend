@@ -1,4 +1,3 @@
-/* eslint-disable-next-line mocha/no-top-level-hooks */
 beforeEach(function() {
   const appOrigin = new URL(Cypress.config('baseUrl') || window.location.href).origin
     .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
