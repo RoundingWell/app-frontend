@@ -123,7 +123,7 @@ const ACTIVITY_ICONS = {
 const ACTIVITY_TYPES = Object.keys(ACTIVITY_ICONS);
 
 const ActionActivityLoadingView = View.extend({
-  className: 'patient-action__activity-layout patient-action__activity-loading skeleton-loading skeleton-loading--immediate',
+  className: 'patient-action__activity-layout patient-action__activity-loading skeleton-loading',
   attributes: {
     'aria-busy': 'true',
     'role': 'status',

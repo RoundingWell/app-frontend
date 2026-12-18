@@ -119,7 +119,8 @@ export default [
     files: TEST_FILES,
     rules: {
       'mocha/no-mocha-arrows': 'off',
-      'mocha/no-setup-in-describe': 'off',
+      // Cypress queues commands from synchronous test callbacks.
+      'mocha/no-async-in-sync-tests': 'off',
       'mocha/no-pending-tests': 'error',
     },
   },

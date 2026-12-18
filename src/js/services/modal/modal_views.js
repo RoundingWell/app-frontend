@@ -15,7 +15,7 @@ import ModalTemplate from './modal.hbs';
 
 const i18n = intl.globals.modal.modalViews;
 
-const ReplaceElRegion = Region.extend({ replaceElement: true, timeout: 0 });
+const ReplaceElRegion = Region.extend({ replaceElement: true });
 
 const ModalView = View.extend({
   behaviors: [DialogFocusBehavior],
@@ -42,7 +42,7 @@ const ModalView = View.extend({
     draftStatus: '[data-draft-status-region]',
     body: {
       el: '[data-body-region]',
-      regionClass: PreloadRegion.extend({ timeout: 0 }),
+      regionClass: PreloadRegion.extend({ immediate: true }),
     },
     footer: {
       el: '[data-footer-region]',

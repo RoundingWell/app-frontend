@@ -828,7 +828,6 @@ context('WS Service', function() {
   });
 });
 
-/* eslint-disable-next-line */
 context('WS Service - Disabled', function() {
   let scope;
 

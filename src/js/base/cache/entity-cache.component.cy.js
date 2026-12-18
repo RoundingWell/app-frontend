@@ -74,7 +74,6 @@ context('cache/entity-cache — getResponse / setResponse', function() {
   });
 });
 
-/* eslint-disable-next-line */
 context('cache/entity-cache — invalidation', function() {
   beforeEach(function() {
     idb.__reset();

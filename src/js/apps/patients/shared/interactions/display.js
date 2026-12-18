@@ -3,15 +3,13 @@ import { Radio } from 'marionette';
 
 import i18n from 'js/i18n';
 
-import { TEXT_CHANNELS } from 'js/entities-service/entities/interactions';
-
 import { FAILURE_REASONS, getMessageFailure } from 'js/apps/patients/shared/messaging/message-display';
 
 const intl = i18n.patients.shared.interactions.interactionItemView;
 const ICONS = { messages: 'paper-plane-top', appointments: 'calendar-day', visits: 'hospital' };
-const CHANNEL_LABELS = { voice: intl.call, voicemail: intl.voicemail, video: intl.videoCall, message: intl.sms, sms: intl.sms, mail: intl.mail, email: intl.email };
-const MESSAGE_DISPOSITION_CHANNELS = [...TEXT_CHANNELS, 'mail', 'email'];
-const CHANNEL_VIA = { message: intl.viaSms, sms: intl.viaSms, email: intl.viaEmail, mail: intl.viaMail, fax: intl.viaFax, portal: intl.viaPortal };
+const CHANNEL_LABELS = { voice: intl.call, voicemail: intl.voicemail, video: intl.videoCall, message: intl.sms, mail: intl.mail, email: intl.email };
+const MESSAGE_DISPOSITION_CHANNELS = ['message', 'mail', 'email'];
+const CHANNEL_VIA = { message: intl.viaSms, email: intl.viaEmail, mail: intl.viaMail, fax: intl.viaFax, portal: intl.viaPortal };
 
 export function getCardMessage(model) {
   if (model.get('channel') !== 'message') return;
@@ -69,7 +67,7 @@ export function getAppointmentStatusLabel(model) {
 export function getInteractionSummary(model) {
   const metadata = model.get('metadata') || {};
   if (model.getChannelGroup() === 'appointments') return;
-  if (!contains(TEXT_CHANNELS, model.get('channel'))) return metadata.note;
+  if (model.get('channel') !== 'message') return metadata.note;
   const body = model.getMessage()?.get('body');
   if (body) return body;
   const message = model.get('direction') === 'inbound' ? metadata.body : metadata.message;

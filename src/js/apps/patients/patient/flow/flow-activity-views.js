@@ -56,7 +56,7 @@ const ACTIVITY_ICONS = {
 };
 
 const FlowActivityLoadingView = View.extend({
-  className: 'patient-flow__activity-loading skeleton-loading skeleton-loading--immediate',
+  className: 'patient-flow__activity-loading skeleton-loading',
   attributes: {
     'aria-busy': 'true',
     'role': 'status',

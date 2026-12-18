@@ -17,7 +17,6 @@ export function stopMockServer() {
 }
 
 if (Cypress.testingType === 'e2e') {
-  /* eslint-disable-next-line mocha/no-top-level-hooks */
   afterEach(stopMockServer);
 }
 

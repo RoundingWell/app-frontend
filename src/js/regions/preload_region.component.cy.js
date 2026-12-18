@@ -16,15 +16,6 @@ const LoadingHostView = View.extend({
   },
 });
 
-const ImmediateLoadingHostView = LoadingHostView.extend({
-  regions: {
-    loading: {
-      el: '[data-loading-region]',
-      regionClass: PreloadRegion.extend({ timeout: 0 }),
-    },
-  },
-});
-
 const GenericLoadingHostView = View.extend({
   template: hbs`<div data-loading-region></div>`,
   regions: {
@@ -35,6 +26,15 @@ const GenericLoadingHostView = View.extend({
   },
   onRender() {
     this.getRegion('loading').startPreloader({ variant: 'generic' });
+  },
+});
+
+const ImmediateLoadingHostView = GenericLoadingHostView.extend({
+  regions: {
+    loading: {
+      el: '[data-loading-region]',
+      regionClass: PreloadRegion.extend({ immediate: true }),
+    },
   },
 });
 
@@ -52,14 +52,14 @@ context('PreloadRegion', function() {
   specify('supports immediate loaders', function() {
     cy
       .mount(() => new ImmediateLoadingHostView())
-      .get('.loader .skeleton-loading--immediate')
-      .should('exist');
+      .get('.loader__indicator', { timeout: 300 })
+      .should('be.visible');
   });
 
   specify('renders a neutral indicator for generic loading states', function() {
     cy
       .mount(() => new GenericLoadingHostView())
-      .get('.loader__indicator.skeleton-loading--generic')
+      .get('.loader__indicator.skeleton-loading--delayed')
       .find('.loader__indicator-dot')
       .should('have.length', 3);
 

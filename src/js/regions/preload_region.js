@@ -18,8 +18,7 @@ const LoadingView = View.extend({
       items: new Array(3).fill(null),
       skeletonClass: [
         'skeleton-loading',
-        this.getOption('variant') === 'generic' && 'skeleton-loading--generic',
-        this.getOption('timeout') === 0 && 'skeleton-loading--immediate',
+        this.getOption('variant') === 'generic' && !this.getOption('immediate') && 'skeleton-loading--delayed',
       ].filter(Boolean).join(' '),
     };
   },
@@ -28,11 +27,11 @@ const LoadingView = View.extend({
 export { LoadingView };
 
 export default Region.extend({
-  timeout: 500,
+  immediate: false,
   startPreloader(options = {}) {
     this.show(new LoadingView({
       ...options,
-      timeout: this.getOption('timeout'),
+      immediate: this.getOption('immediate'),
     }));
   },
 });
