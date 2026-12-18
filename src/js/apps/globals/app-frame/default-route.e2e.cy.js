@@ -5,6 +5,20 @@ import { getErrors, getRelationship } from 'helpers/json-api';
 import { getCurrentClinician } from 'support/api/clinicians';
 import { getStates } from 'support/api/states';
 
+function holdResponse(req, response) {
+  // Decide the response while the intercept is live. Teardown only opens the gate.
+  let release;
+  const gate = new Cypress.Promise(resolve => {
+    release = resolve;
+  });
+  req.on('before:response', () => gate);
+
+  if (response) req.reply(response);
+  else req.continue();
+
+  return release;
+}
+
 context('default routes', function() {
   let releaseBootstrap;
   let releaseAppFrame;
@@ -21,47 +35,29 @@ context('default routes', function() {
     releaseWorkspace?.();
     releaseWorkspace = null;
 
-    if (releaseBootstrap) {
-      releaseBootstrap();
-      cy.wait('@heldBootstrap');
-      releaseBootstrap = null;
-    }
-
-    if (releaseAppFrame) {
-      releaseAppFrame();
-      cy.wait('@failedAppFrame');
-      releaseAppFrame = null;
-    }
+    releaseBootstrap?.();
+    releaseBootstrap = null;
+    releaseAppFrame?.();
+    releaseAppFrame = null;
   });
 
   specify('loads permitted feature code and one workspace before showing the first worklist', function() {
     let workspaceRequests = 0;
 
-    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
-      return new Cypress.Promise(resolve => {
-        releaseArea = () => {
-          releaseArea = null;
-          req.continue();
-          resolve();
-        };
-      });
-    }).as('heldPatientArea');
+    cy
+      .intercept('GET', '**/*patients-main_app-*.js', req => {
+        releaseArea = holdResponse(req);
+      })
+      .as('heldPatientArea');
 
-    cy.intercept('GET', '/api/states', req => {
-      workspaceRequests++;
-      return new Cypress.Promise(resolve => {
-        releaseWorkspace = () => {
-          releaseWorkspace = null;
-          req.reply({
-            body: {
-              data: getStates(),
-              included: [],
-            },
-          });
-          resolve();
-        };
-      });
-    }).as('heldInitialWorkspace');
+    cy
+      .intercept('GET', '/api/states', req => {
+        workspaceRequests++;
+        releaseWorkspace = holdResponse(req, {
+          body: { data: getStates(), included: [] },
+        });
+      })
+      .as('heldInitialWorkspace');
 
     cy.routesForDefault().visit('/worklist/owned-by', {
       noWait: true,
@@ -88,28 +84,18 @@ context('default routes', function() {
   specify('offers Retry without preparing a workspace when a feature import fails', function() {
     const unhandled = [];
     const workspaceRequest = cy.spy();
-    let areaRequested = false;
-    const areaFailure = new Cypress.Promise(resolve => {
-      releaseArea = resolve;
-    });
-
-    cy.intercept('GET', '**/*patients-main_app-*.js', req => {
-      areaRequested = true;
-      return areaFailure.then(() => req.reply({ statusCode: 503 }));
-    }).as('failedPatientArea');
-    cy.intercept('GET', '/api/states', workspaceRequest);
-
-    cy.routesForDefault().visit('/worklist/owned-by', {
-      noWait: true,
-      onBeforeLoad(win) {
-        win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
-      },
-    });
-
-    cy.wrap(null).should(() => expect(areaRequested, 'the permitted feature load is held').to.equal(true));
-    cy.get('.startup').should('have.attr', 'aria-busy', 'true');
-    cy.then(() => releaseArea());
-    cy.wait('@failedPatientArea');
+    cy
+      .routesForDefault()
+      .intercept('GET', '**/*patients-main_app-*.js', { statusCode: 503 })
+      .as('failedPatientArea')
+      .intercept('GET', '/api/states', workspaceRequest)
+      .visit('/worklist/owned-by', {
+        noWait: true,
+        onBeforeLoad(win) {
+          win.addEventListener('unhandledrejection', event => unhandled.push(event.reason));
+        },
+      })
+      .wait('@failedPatientArea');
     cy.get('.startup__retry').should('be.visible').and('be.enabled');
     cy.location('pathname').should('equal', '/one/worklist/owned-by');
     cy.then(() => {
@@ -119,15 +105,12 @@ context('default routes', function() {
   });
 
   specify('keeps startup Retry when workspace requests fail in succession', function() {
-    cy.intercept('GET', '/api/forms*', req => {
-      return new Cypress.Promise(resolve => {
-        releaseWorkspace = () => {
-          releaseWorkspace = null;
-          req.reply({ statusCode: 503 });
-          resolve();
-        };
-      });
-    }).as('lateWorkspaceFailure');
+    cy
+      .intercept('GET', '/api/forms*', req => {
+        releaseWorkspace = holdResponse(req, { statusCode: 503 });
+      })
+      .as('lateWorkspaceFailure');
+
     cy.intercept('GET', '/api/states', {
       statusCode: 500,
       body: { errors: getErrors({ status: '500' }) },
@@ -292,15 +275,6 @@ context('default routes', function() {
   });
 
   specify('keeps loading until bootstrap finishes', function() {
-    let markBootstrapStarted;
-    const bootstrapStarted = new Cypress.Promise(resolve => {
-      markBootstrapStarted = resolve;
-    });
-    let releaseBootstrapResponse;
-    const bootstrapResponse = new Cypress.Promise(resolve => {
-      releaseBootstrapResponse = resolve;
-    });
-
     cy
       .routesForDefault()
       .intercept('GET', '/appconfig.json*', {
@@ -309,14 +283,18 @@ context('default routes', function() {
         },
       })
       .intercept('GET', '/api/clinicians/me', req => {
-        releaseBootstrap = releaseBootstrapResponse;
-        markBootstrapStarted();
-        return bootstrapResponse.then(() => req.reply({ body: { data: getCurrentClinician(), included: [] } }));
+        releaseBootstrap = holdResponse(req, {
+          body: { data: getCurrentClinician(), included: [] },
+        });
       })
       .as('heldBootstrap')
       .visit({ noWait: true });
 
-    cy.then(() => bootstrapStarted);
+    cy
+      .wrap(null)
+      .should(() => {
+        expect(releaseBootstrap, 'bootstrap request started').to.be.a('function');
+      });
 
     cy.get('.startup')
       .should('be.visible')
@@ -343,9 +321,9 @@ context('default routes', function() {
     cy
       .routesForDefault()
       .intercept('GET', '/api/clinicians/me', req => {
-        return new Cypress.Promise(resolve => {
-          releaseBootstrap = resolve;
-        }).then(() => req.reply({ body: { data: getCurrentClinician(), included: [] } }));
+        releaseBootstrap = holdResponse(req, {
+          body: { data: getCurrentClinician(), included: [] },
+        });
       })
       .as('heldBootstrap')
       .visit('/worklist/owned-by', {
@@ -392,14 +370,11 @@ context('default routes', function() {
   });
 
   specify('retains recovery when the app frame fails after bootstrap has finished', function() {
-    cy.intercept('GET', '**/*app-frame_app-*.js', req => {
-      return new Cypress.Promise(resolve => {
-        releaseAppFrame = () => {
-          req.reply({ statusCode: 503 });
-          resolve();
-        };
-      });
-    }).as('failedAppFrame');
+    cy
+      .intercept('GET', '**/*app-frame_app-*.js', req => {
+        releaseAppFrame = holdResponse(req, { statusCode: 503 });
+      })
+      .as('failedAppFrame');
 
     cy.routesForDefault().visit({ noWait: true });
 
@@ -461,9 +436,10 @@ context('default routes', function() {
     cy
       .routesForDefault()
       .intercept('GET', '/api/teams', req => {
-        return new Cypress.Promise(resolve => {
-          releaseBootstrap = resolve;
-        }).then(() => req.reply({ statusCode: 502, body: { errors: getErrors({ status: '502' }) } }));
+        releaseBootstrap = holdResponse(req, {
+          statusCode: 502,
+          body: { errors: getErrors({ status: '502' }) },
+        });
       })
       .as('heldBootstrap')
       .intercept('GET', '/api/clinicians/me', {

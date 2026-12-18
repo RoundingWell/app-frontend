@@ -425,12 +425,25 @@ context('named application routing', function() {
     cy.window().then(win => win.router.navigate('/one/programs').finished);
     cy.get('.error-page').should('be.visible');
     cy.get('@routePrograms.all').should('have.length', 0);
-    cy.window().then(win => win.router.back());
-    cy.location('pathname').should('equal', '/one/schedule');
-    cy.get('.error-page').should('not.exist');
-    cy.window().then(win => win.router.back());
-    cy.location('pathname').should('equal', '/one/worklist/owned-by');
-    cy.get('.worklist-list-page').should('be.visible');
+    cy.go('back');
+
+    cy
+      .location('pathname')
+      .should('equal', '/one/schedule');
+
+    cy
+      .get('.error-page')
+      .should('not.exist');
+
+    cy.go('back');
+
+    cy
+      .location('pathname')
+      .should('equal', '/one/worklist/owned-by');
+
+    cy
+      .get('.worklist-list-page')
+      .should('be.visible');
   });
 
   specify('shows Account Setup on a legacy link when workspace preparation fails', function() {
