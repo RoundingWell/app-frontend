@@ -1098,6 +1098,7 @@ context('patient action messages', function() {
     let phones = textsOn;
     let phonesRequests = 0;
     let gate;
+    let releaseCreate;
 
     // Holds each phones response until the gate is released.
     function holdPhones(alias) {
@@ -1134,6 +1135,22 @@ context('patient action messages', function() {
     routeMessageAction([]);
 
     cy
+      .routePatientActions(fx => {
+        fx.data = [testAction];
+        fx.included = [testPatient];
+
+        return fx;
+      })
+      .intercept('POST', '/api/actions', req => {
+        const create = new Cypress.Promise(resolve => {
+          releaseCreate = resolve;
+        });
+
+        return create.then(() => {
+          req.reply({ statusCode: 400, body: { errors: [{ detail: 'Invalid' }] } });
+        });
+      })
+      .as('routeCreateAction')
       .intercept('GET', '/api/patients/*/phones', req => {
         phonesRequests += 1;
 
@@ -1182,6 +1199,26 @@ context('patient action messages', function() {
       .should('not.exist');
 
     cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .find('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 1)
+      .and('contain', 'Message Nov 10');
+
+    cy
+      .get('.message-patient__action-link')
+      .focus();
+
+    cy
       .then(() => {
         phones = textsOn;
       });
@@ -1204,6 +1241,22 @@ context('patient action messages', function() {
       .should('contain', '(615) 555-0190');
 
     cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On')
+      .and('contain', '(615) 555-0190');
+
+    // The open actions stay in place, so the focused action keeps its focus.
+    cy
+      .focused()
+      .should('have.class', 'message-patient__action-link')
+      .and('contain', 'Message Nov 10');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
+    cy
       .then(() => {
         phonesRequests = 0;
         phones = textsOff;
@@ -1219,6 +1272,17 @@ context('patient action messages', function() {
       .find('.js-input')
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off')
+      .find('.message-patient__phone')
+      .should('not.exist');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
 
     expectPhonesRequests(1);
 
@@ -1237,6 +1301,10 @@ context('patient action messages', function() {
       .find('.js-input')
       .should('be.disabled')
       .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off');
 
     // A change during a load loads again after it.
     cy
@@ -1268,7 +1336,82 @@ context('patient action messages', function() {
       .should('not.be.disabled')
       .and('have.value', 'Call us back.');
 
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On');
+
     expectPhonesRequests(2);
+
+    // The button stays disabled while a new message action saves, whatever the texting.
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .click();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient', { timeout: 1000 })
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOff;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off');
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient', { timeout: 1000 })
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOff;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off')
+      .then(() => releaseCreate());
+
+    cy
+      .wait('@routeCreateAction');
+
+    // Texts are off when the save ends, so the button stays disabled until texts are on again.
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
 
     // A change during a load that ends after leaving loads nothing more.
     cy
@@ -1334,6 +1477,10 @@ context('patient action messages', function() {
       .get('.messaging-composer')
       .find('.js-input')
       .should('have.attr', 'placeholder', 'Omar opted out of texts.');
+
+    cy
+      .get('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
   });
 
   specify('expanding the form hides messages', function() {
