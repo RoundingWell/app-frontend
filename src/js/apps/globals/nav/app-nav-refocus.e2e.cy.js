@@ -149,4 +149,76 @@ context('Navigation focus restoration', function() {
       .get('.app-nav')
       .should('not.have.class', 'app-nav--minimized');
   });
+
+  specify('keeps navigation closed after a pointer-opened modal and open after a keyboard-opened modal', function() {
+    ['.js-search', '.js-add-patient'].forEach(button => {
+      cy
+        .get('.app-nav')
+        .find(button)
+        .click();
+
+      cy
+        .get('.modal')
+        .should('be.visible')
+        .find('.js-close')
+        .filter(':visible')
+        .first()
+        .click();
+
+      cy
+        .get('.modal')
+        .should('not.exist');
+
+      cy
+        .get('.app-nav')
+        .find(button)
+        .should('be.focused');
+
+      cy
+        .get('.app-nav')
+        .should('not.have.class', 'is-full-nav-visible');
+
+      cy
+        .get('.app-nav')
+        .find(button)
+        .blur()
+        .focus();
+
+      cy
+        .get('.app-nav')
+        .should('have.class', 'is-full-nav-visible');
+
+      cy.press(Cypress.Keyboard.Keys.SPACE);
+
+      cy
+        .get('.modal')
+        .should('be.visible')
+        .find('.js-close')
+        .filter(':visible')
+        .first()
+        .click();
+
+      cy
+        .get('.modal')
+        .should('not.exist');
+
+      cy
+        .get('.app-nav')
+        .find(button)
+        .should('be.focused');
+
+      cy
+        .get('.app-nav')
+        .should('have.class', 'is-full-nav-visible');
+
+      cy
+        .get('.app-nav')
+        .find(button)
+        .blur();
+
+      cy
+        .get('.app-nav')
+        .should('not.have.class', 'is-full-nav-visible');
+    });
+  });
 });

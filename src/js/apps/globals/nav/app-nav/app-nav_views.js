@@ -295,8 +295,10 @@ const AppNavView = View.extend({
   },
   onDomFocusIn(evt) {
     const isPointerFocus = evt.target.contains(this._pointerFocusTarget);
+    const isDialogReturn = evt.target === this._dialogReturnTarget;
     this._pointerFocusTarget = null;
-    if (isPointerFocus) return;
+    this._dialogReturnTarget = null;
+    if (isPointerFocus || isDialogReturn) return;
 
     this.triggerMethod('focus:in', evt);
   },
@@ -309,7 +311,14 @@ const AppNavView = View.extend({
     if (!evt.relatedTarget?.contains(this._pointerFocusTarget)) this._pointerFocusTarget = null;
     if (this.el.contains(evt.relatedTarget)) return;
 
+    this.captureDialogReturn(evt);
     this.triggerMethod('focus:out', evt);
+  },
+  captureDialogReturn({ target, relatedTarget }) {
+    // A closing dialog restores focus here. Only keyboard-owned focus should reveal the nav again.
+    if (this.model.get('isFocusWithin') || !relatedTarget?.closest('[role="dialog"]')) return;
+
+    this._dialogReturnTarget = target;
   },
 });
 
