@@ -1,0 +1,14 @@
+src/js/entities-service/flows.js
+  h_0f06c286dda36f 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb111094e7b78f0edde01588f00ff4d84a41eb45",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
