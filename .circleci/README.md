@@ -19,7 +19,7 @@ require a project SSH checkout key. The old `app-frontend` OAuth definition has
 no event trigger. Use `CI` when manually running pull request checks.
 
 `workflows.yml` is shared so pull request, branch, tag, and nightly jobs reuse
-the same commands and executors. `pipeline.trigger_source` selects either the
+the same commands and executors. `pipeline.trigger.type` selects either the
 normal `test-build` workflow or the scheduled `test-nightly` workflow.
 
 When a config path or pipeline definition changes, merge the checked-in config
