@@ -81,7 +81,7 @@ export default App.extend({
       intl.patients.patient.form.formApp.formNotFound;
 
     Radio.request('alert', 'show:error', message);
-    Radio.trigger('event-router', 'default');
+    Radio.request('router', 'navigate:event', 'root');
   },
   onStop() {
     this.removeChildApp('formsService');
@@ -187,11 +187,14 @@ export default App.extend({
       Radio.request('history', 'go:back', () => {
         const flow = this.action && this.action.getFlow();
         if (flow) {
-          Radio.trigger('event-router', 'patient:flow', this.patient.id, flow.id);
+          Radio.request('router', 'navigate:event', 'patient:flow', {
+            patientId: this.patient.id,
+            flowId: flow.id,
+          });
           return;
         }
 
-        Radio.trigger('event-router', 'patient:workflow', this.patient.id);
+        Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.patient.id });
       });
 
       return;

@@ -46,7 +46,7 @@ const PatientButtonItemView = View.extend({
     'click': 'click',
   },
   onClick() {
-    Radio.trigger('event-router', 'patient:workflow', this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:workflow', { patientId: this.model.id });
   },
 });
 

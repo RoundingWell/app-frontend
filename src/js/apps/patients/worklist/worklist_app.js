@@ -58,8 +58,8 @@ const WorklistApp = App.extend({
     });
   },
   onBeforeStart(app, { worklistId, clinicianId }) {
-    this.stopListening(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
-    this.listenTo(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
+    this.stopListening(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
+    this.listenTo(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
 
     this.worklistId = worklistId;
     this.clinicianId = clinicianId;
@@ -92,7 +92,7 @@ const WorklistApp = App.extend({
     }).catch(addError);
   },
   onStop() {
-    this.stopListening(Radio.channel('event-router'), 'unknownError', this.onUnknownError);
+    this.stopListening(Radio.channel('app-error'), 'unknownError', this.onUnknownError);
   },
   onBeforeDestroy() {
     this.filterState?.setFiltersCount.cancel();

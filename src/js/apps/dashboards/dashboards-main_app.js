@@ -1,44 +1,37 @@
 import { Radio } from 'marionette';
-
 import intl from 'js/i18n';
 
-import RouterApp from 'js/base/routerapp';
+import RouteApp from 'js/base/route-app';
 
 import DashboardsAllApp from 'js/apps/dashboards/dashboards-all/dashboards-all_app';
 import DashboardApp from 'js/apps/dashboards/dashboard/dashboard_app';
 
-export default RouterApp.extend({
-  routerAppName: 'DashboardsApp',
+export default RouteApp.extend({
   childApps: {
     dashboardsAll: DashboardsAllApp,
     dashboard: DashboardApp,
   },
-
-  eventRoutes: {
-    'dashboards:all': {
-      action: 'showDashboardsAll',
-      route: 'dashboards',
-      meta: { isList: true },
+  routes: {
+    'dashboards': {
+      name: 'dashboards:all',
+      select: 'dashboardsAll',
+      restart: true,
+      meta: {
+        isList: true,
+      },
     },
-    'dashboard': {
-      action: 'showDashboard',
-      route: 'dashboards/:id',
+    'dashboards/:dashboardId': {
+      name: 'dashboard',
+      select: 'dashboard',
+      restart: true,
     },
   },
-
-  showDashboardsAll() {
-    return this.startCurrent('dashboardsAll');
-  },
-  showDashboard(dashboardId) {
-    return this.startCurrent('dashboard', { dashboardId });
-  },
-  onRouteError(error, { definition }) {
-    if (definition.action === 'showDashboard') {
+  handleRouteError(error, match, { select }) {
+    if (select === 'dashboard') {
       Radio.request('alert', 'show:error', intl.dashboards.dashboardApp.notFound);
-      Radio.trigger('event-router', 'dashboards:all');
+      Radio.request('router', 'navigate:event', 'dashboards:all');
       return;
     }
-
-    Radio.trigger('event-router', 'unknownError', error?.response?.status);
+    Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });

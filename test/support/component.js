@@ -14,7 +14,7 @@ import 'js/base/setup';
 import 'js/i18n';
 import 'js/entities-service';
 import hbs from 'handlebars-inline-precompile';
-import { View } from 'marionette';
+import { Radio, View } from 'marionette';
 
 import Application from 'js/base/app';
 import listenToUserActivity from 'js/utils/user-activity';
@@ -45,9 +45,17 @@ const AppView = View.extend({
   contains: () => true,
 });
 
+// Component mounts can replace the root without unloading the document.
+const TestRootView = RootView.extend({
+  AppView,
+  onBeforeDestroy() {
+    this.closeRequestManager.destroy();
+    Radio.channel('top-region').stopReplying(null, null, this);
+  },
+});
+
 function mount(getView = () => new View({ template: false })) {
   return mountApplication(region => new TestApplication({ region }), { start: false }).then(({ app, scope }) => {
-    const TestRootView = RootView.extend({ AppView });
     const rootView = new TestRootView();
 
     app.setView(rootView);

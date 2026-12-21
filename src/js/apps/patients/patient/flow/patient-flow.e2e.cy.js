@@ -16,7 +16,7 @@ import { testForm } from 'support/api/forms';
 import { stateInProgress, stateDone, stateTodo } from 'support/api/states';
 import { teamCoordinator, teamNurse, teamOther } from 'support/api/teams';
 import { roleNoFilterEmployee, roleTeamEmployee } from 'support/api/roles';
-import { workspaceOne } from 'support/api/workspaces';
+import { workspaceOne, workspaceTwo } from 'support/api/workspaces';
 import { getComment } from 'support/api/comments';
 import { getFile } from 'support/api/files';
 import { getActivity } from 'support/api/events';
@@ -634,9 +634,12 @@ context('patient flow page', function() {
 
         return fx;
       })
-      .visit(`/flow/${ testFlow.id }`)
+      .visit(`/flow/${ testFlow.id }?old=1#old`)
       .wait('@routeFlow')
       .wait('@routeFlowActions');
+
+    cy.location('search').should('equal', '');
+    cy.location('hash').should('equal', '');
 
     cy
       .get('.patient-flow__action-item .js-action-surface')
@@ -1594,6 +1597,7 @@ context('patient flow page', function() {
     const flowId = uuid();
 
     cy
+      .routesForDefault()
       .intercept('GET', new RegExp(`/api/flows/${ flowId }\\?`), {
         statusCode: 410,
         body: {
@@ -1611,6 +1615,14 @@ context('patient flow page', function() {
     cy
       .get('.error-page')
       .should('contain', 'This page doesn\'t exist.');
+
+    cy.get('.error-page').contains('Back to Your Workspace').click();
+    cy.wait('@routeActions');
+
+    cy.navigate(`/flow/${ flowId }/details`, 'two');
+    cy.wait('@routeGoneFlow').its('request.headers.workspace').should('equal', workspaceTwo.id);
+    cy.location('pathname').should('equal', '/404');
+    cy.get('.error-page').should('be.visible');
   });
 
   specify('patient-less flow route server error', function() {
@@ -2629,6 +2641,8 @@ context('patient flow page', function() {
       getAction({
         attributes: {
           name: 'First In List',
+          due_time: '09:00:00',
+          duration: 15,
           due_date: testDateSubtract(1),
           created_at: testTsSubtract(1),
           sequence: 1,
@@ -2644,6 +2658,8 @@ context('patient flow page', function() {
       getAction({
         attributes: {
           name: 'Third In List',
+          due_time: '10:00:00',
+          duration: 30,
           due_date: testDateAdd(1),
           created_at: testTsSubtract(3),
           sequence: 3,
@@ -2658,6 +2674,8 @@ context('patient flow page', function() {
       getAction({
         attributes: {
           name: 'Second In List',
+          due_time: '11:00:00',
+          duration: 45,
           due_date: testDateAdd(2),
           created_at: testTsSubtract(2),
           sequence: 3,

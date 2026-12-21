@@ -39,8 +39,9 @@ The configured source scope comes from [`.nycrc.json`](../.nycrc.json), shared
 through [`config/coverage.cjs`](../config/coverage.cjs) with Vite instrumentation.
 Component collection drops `src/js/apps/**` and `src/js/entities-service/**` in
 [`scripts/cypress-coverage-events.js`](../scripts/cypress-coverage-events.js),
-except for the pure, colocated `widget-template.js` interpreter. Its component
-spec exercises the template language independently of the UI. Widget rendering
+except for the pure `widget-template.js` interpreter and the colocated
+`close-request.js` manager. Their component specs cover the template language
+and manager teardown independently of application flows. Widget rendering
 and other application flows, and entity services, still get their coverage from
 E2E. Full coverage combines both reports. Neither an executed branch nor 100%
 coverage proves a meaningful assertion.

@@ -29,6 +29,11 @@ async function startAuth() {
 }
 
 async function loadApp() {
+  if (typeof window.URLPattern !== 'function') {
+    const { URLPattern } = await import('urlpattern-polyfill');
+    window.URLPattern = URLPattern;
+  }
+
   return import('./app');
 }
 
@@ -51,6 +56,12 @@ function showStartupError(error) {
   message.className = 'startup__error-message';
   message.textContent = intl.globals.startup.errorMessage;
 
+  panel.append(title, message);
+  root.className = 'startup-shell startup is-error';
+  root.setAttribute('aria-busy', 'false');
+  root.setAttribute('role', 'alert');
+  root.replaceChildren(panel);
+
   const retry = document.createElement('button');
   retry.className = 'button startup__retry';
   retry.type = 'button';
@@ -61,11 +72,7 @@ function showStartupError(error) {
     window.location.reload();
   });
 
-  panel.append(title, message, retry);
-  root.className = 'startup-shell startup is-error';
-  root.setAttribute('aria-busy', 'false');
-  root.setAttribute('role', 'alert');
-  root.replaceChildren(panel);
+  panel.append(retry);
 }
 
 async function initialize() {

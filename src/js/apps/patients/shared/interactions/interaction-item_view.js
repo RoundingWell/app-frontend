@@ -47,7 +47,10 @@ const InteractionItemView = View.extend({
     this.el.classList.toggle('patient-interactions__item--continues', continues);
   },
   onClickInteraction() {
-    Radio.trigger('event-router', 'patient:interaction', this.getOption('patientId'), this.model.id);
+    Radio.request('router', 'navigate:event', 'patient:interaction', {
+      patientId: this.getOption('patientId'),
+      interactionId: this.model.id,
+    });
   },
   onClickAction() {
     const action = this.model.getAction();
@@ -55,14 +58,24 @@ const InteractionItemView = View.extend({
     const patientId = this.getOption('patientId');
 
     if (!action?.get('name')) {
-      Radio.trigger('event-router', 'patient:flow', patientId, flow.id);
+      Radio.request('router', 'navigate:event', 'patient:flow', {
+        patientId,
+        flowId: flow.id,
+      });
       return;
     }
     if (!flow) {
-      Radio.trigger('event-router', 'patient:action', patientId, action.id);
+      Radio.request('router', 'navigate:event', 'patient:action', {
+        patientId,
+        actionId: action.id,
+      });
       return;
     }
-    Radio.trigger('event-router', 'patient:flow:action', patientId, flow.id, action.id);
+    Radio.request('router', 'navigate:event', 'patient:flow:action', {
+      patientId,
+      flowId: flow.id,
+      actionId: action.id,
+    });
   },
   isScheduledText() {
     const message = this.model.getMessage();

@@ -71,11 +71,14 @@ const ActionItemView = View.extend({
   },
   onClick() {
     if (this.model.isNew()) {
-      Radio.trigger('event-router', 'program:action:new', this.model.getProgram().id);
+      Radio.request('router', 'navigate:event', 'program:action:new', { programId: this.model.getProgram().id });
       return;
     }
 
-    Radio.trigger('event-router', 'program:action', this.model.getProgram().id, this.model.id);
+    Radio.request('router', 'navigate:event', 'program:action', {
+      programId: this.model.getProgram().id,
+      actionId: this.model.id,
+    });
   },
   onRender() {
     this.showBehavior();
@@ -142,11 +145,11 @@ const FlowItemView = View.extend({
   },
   onClick() {
     if (this.model.isNew()) {
-      Radio.trigger('event-router', 'programFlow:new', this.model.getProgram().id);
+      Radio.request('router', 'navigate:event', 'programFlow:new', { programId: this.model.getProgram().id });
       return;
     }
 
-    Radio.trigger('event-router', 'programFlow', this.model.id);
+    Radio.request('router', 'navigate:event', 'programFlow', { flowId: this.model.id });
   },
   onRender() {
     this.showOwner();

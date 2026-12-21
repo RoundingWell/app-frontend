@@ -1,31 +1,19 @@
 import { Radio } from 'marionette';
 
-import RouterApp from 'js/base/routerapp';
+import RouteApp from 'js/base/route-app';
 
 import CliniciansAllApp from 'js/apps/clinicians/clinicians-all/clinicians-all_app';
 
-export default RouterApp.extend({
-  routerAppName: 'CliniciansApp',
+export default RouteApp.extend({
   childApps: {
     cliniciansAll: CliniciansAllApp,
   },
-
-  eventRoutes: {
-    'clinicians:all': {
-      action: 'showCliniciansAll',
-      route: 'clinicians',
-      meta: { isList: true },
-    },
-    'clinician': {
-      action: 'showCliniciansAll',
-      route: 'clinicians/:id',
+  routes: {
+    'clinicians': {
+      mount: 'cliniciansAll',
     },
   },
-
-  showCliniciansAll() {
-    return this.startRoute('cliniciansAll');
-  },
-  onRouteError(error) {
-    Radio.trigger('event-router', 'unknownError', error?.response?.status);
+  handleRouteError(error) {
+    Radio.request('app', 'show:unknownError', error?.response?.status);
   },
 });
