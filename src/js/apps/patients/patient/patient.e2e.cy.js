@@ -48,6 +48,34 @@ context('patient page', function() {
       .should('contain', 'worklist/owned-by');
   });
 
+  specify('can return to the worklist before the first patient loads', function() {
+    let patientRequested = false;
+    let releasePatient;
+    const patientResponse = new Cypress.Promise(resolve => {
+      releasePatient = resolve;
+    });
+
+    cy
+      .routesForPatientWorkflow()
+      .routeActions()
+      .intercept({ method: 'GET', pathname: `/api/patients/${ testPatient.id }` }, req => {
+        patientRequested = true;
+        return patientResponse.then(() => {
+          req.reply({ body: { data: testPatient, included: [] } });
+        });
+      })
+      .visit(`/patient/${ testPatient.id }/workflow`);
+
+    cy.wrap(null).should(() => expect(patientRequested).to.equal(true));
+    cy.get('.loader__indicator').should('be.visible');
+
+    cy.get('.app-nav').contains('Owned By').click();
+    cy.location('pathname').should('equal', '/one/worklist/owned-by');
+    cy.get('.worklist-list-page').should('be.visible');
+
+    cy.then(releasePatient);
+  });
+
   specify('can leave a workflow that failed to load', function() {
     const errorStub = cy.stub().as('readinessError');
 
