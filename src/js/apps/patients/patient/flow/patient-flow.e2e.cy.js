@@ -142,7 +142,9 @@ context('patient flow page', function() {
       .find('.flow-card')
       .first()
       .click('bottom')
-      .wait('@routeFlow');
+      .wait('@routeFlow')
+      .its('request.query.include')
+      .should('equal', 'program-flow,program-flow.program,program-flow.program-actions');
 
     cy
       .get('.patient__context-trail')
