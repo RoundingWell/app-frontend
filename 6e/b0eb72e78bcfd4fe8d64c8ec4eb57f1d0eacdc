@@ -1,0 +1,16 @@
+.circleci/README.md
+  h_0f06c286dda36f 22
+.circleci/workflows.yml
+  h_0f06c286dda36f 357,486
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6eb0eb72e78bcfd4fe8d64c8ec4eb57f1d0eacdc",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
