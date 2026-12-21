@@ -9,10 +9,9 @@ import ComposerTemplate from './composer.hbs';
 
 import './composer.scss';
 
+// Shows the texting in its state, a model with the status and the phone, which changes when the patient's phones change.
 const ComposerView = View.extend({
-  className() {
-    return this.getOption('phone') ? 'messaging-composer' : 'messaging-composer messaging-composer--disabled';
-  },
+  className: 'messaging-composer',
   template: ComposerTemplate,
   ui: {
     input: '.js-input',
@@ -26,14 +25,17 @@ const ComposerView = View.extend({
   modelEvents: {
     'change:body': 'onChangeBody',
   },
+  stateEvents: {
+    change: 'render',
+  },
   // Without a phone, the box stays empty so the reason shows; a saved draft is kept for later.
   getBody() {
-    return this.getOption('phone') ? this.model.get('body') : '';
+    return this.getState().get('phone') ? this.model.get('body') : '';
   },
   getPlaceholderKey() {
-    if (this.getOption('phone')) return 'placeholder';
+    if (this.getState().get('phone')) return 'placeholder';
 
-    const status = this.getOption('status');
+    const status = this.getState().get('status');
 
     if (!status) return 'noTextingNumber';
 
@@ -45,13 +47,15 @@ const ComposerView = View.extend({
     return {
       patientName: `${ patient.get('first_name') } ${ patient.get('last_name') }`,
       firstName: patient.get('first_name'),
-      phone: this.getOption('phone'),
+      phone: this.getState().get('phone'),
       placeholderKey: `patients.shared.messaging.composerView.${ this.getPlaceholderKey() }`,
       body: this.getBody(),
       canSend: !!trim(this.getBody()),
     };
   },
   onRender() {
+    this.el.classList.toggle('messaging-composer--disabled', !this.getState().get('phone'));
+
     // Set in JS: the HTML parser drops a leading newline inside <textarea>.
     this.getUI('input')[0].value = this.getBody();
   },

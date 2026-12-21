@@ -1,3 +1,4 @@
+import Backbone from 'backbone';
 import dayjs from 'dayjs';
 import { contains, difference, filter, some, uniq, without } from 'underscore';
 import { Radio } from 'marionette';
@@ -10,8 +11,14 @@ import { compareMessages } from 'js/entities-service/entities/messages';
 
 import { InteractionsLoadingView } from 'js/apps/patients/shared/interactions/interactions-status_views';
 import createComposerDraft from 'js/apps/patients/shared/messaging/composer_draft';
+import watchTexting from 'js/apps/patients/shared/messaging/texting-updates';
 
 import { MessagesErrorView, MessagesView } from './messages_views';
+
+// The composer texts only a number with texts on.
+function getComposerTexting({ status, phone }) {
+  return { status, phone: status === 'texts_on' ? phone : undefined };
+}
 
 export default App.extend({
   viewEvents: {
@@ -30,11 +37,7 @@ export default App.extend({
     };
 
     const composerRequest = Radio.request('settings', 'get', 'messaging_enabled') && Radio.request('entities', 'fetch:patientPhones:collection', patient.id, { signal })
-      .then(phones => {
-        const { status, phone } = phones.getTexting();
-
-        return { status, phone: status === 'texts_on' ? phone : undefined };
-      }, error => {
+      .then(phones => getComposerTexting(phones.getTexting()), error => {
         signal.throwIfAborted();
         addError(error);
       });
@@ -52,7 +55,6 @@ export default App.extend({
   onStart(app, { patient, action, viewport, focusOnLoad, scrollOnLoad, messageId }, { initial, composer, error }) {
     this.patient = patient;
     this.action = action;
-    this.phone = composer?.phone;
 
     if (error) {
       addError(error);
@@ -67,12 +69,19 @@ export default App.extend({
         actionId: action.id,
       });
 
+      const texting = composer && new Backbone.Model(composer);
+
+      if (texting) {
+        this.stopTexting = watchTexting(patient.id, updated => {
+          texting.set(getComposerTexting(updated));
+        });
+      }
+
       this.showView(new MessagesView({
         window: initial,
         patient,
         action,
-        phone: this.phone,
-        status: composer?.status,
+        texting,
         viewport,
         currentActionId: action.id,
         draft,
@@ -240,5 +249,8 @@ export default App.extend({
     this.hasNewerPending = false;
 
     this.stopListening(Radio.channel('ws'), 'message:messages', this.onMessageFrame);
+
+    this.stopTexting?.();
+    this.stopTexting = null;
   },
 });

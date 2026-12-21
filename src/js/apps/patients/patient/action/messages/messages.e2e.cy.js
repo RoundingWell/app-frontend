@@ -1093,6 +1093,249 @@ context('patient action messages', function() {
       .should('have.value', '\nHi Omar,\nCall us back. ');
   });
 
+  specify('texting status changes', function() {
+    const otherPatient = getPatient();
+    let phones = textsOn;
+    let phonesRequests = 0;
+    let gate;
+
+    // Holds each phones response until the gate is released.
+    function holdPhones(alias) {
+      const next = { alias };
+      next.released = new Cypress.Promise(resolve => {
+        next.release = resolve;
+      });
+      next.requested = new Cypress.Promise(resolve => {
+        next.markRequested = resolve;
+      });
+      gate = next;
+
+      return next;
+    }
+
+    // The backend sends this frame when a phone of the patient changes.
+    function sendPhonesWs({ patient = testPatient, category = 'PhonesChanged' } = {}) {
+      cy
+        .sendWs({
+          category,
+          resource: { type: 'patients', id: patient.id },
+          payload: {},
+        });
+    }
+
+    function expectPhonesRequests(count) {
+      cy
+        .then(() => {
+          expect(phonesRequests).to.equal(count);
+        });
+    }
+
+    routeOrganizationMessaging(true);
+    routeMessageAction([]);
+
+    cy
+      .intercept('GET', '/api/patients/*/phones', req => {
+        phonesRequests += 1;
+
+        if (phones === 'error') {
+          req.alias = 'routePhonesError';
+          req.reply({ forceNetworkError: true });
+          return;
+        }
+
+        const data = phones;
+        const reply = () => req.reply({ body: { data, included: [] } });
+
+        if (!gate) return reply();
+
+        req.alias = gate.alias;
+        gate.markRequested();
+
+        return gate.released.then(reply);
+      })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .type('Call us back.');
+
+    cy
+      .then(() => {
+        phones = optedOut;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .should('have.class', 'messaging-composer--disabled')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.value', '')
+      .and('have.attr', 'placeholder', 'Omar opted out of texts.');
+
+    cy
+      .get('.messaging-composer')
+      .find('.messaging-composer__recipient')
+      .should('not.exist');
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .should('not.have.class', 'messaging-composer--disabled')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    cy
+      .get('.messaging-composer__recipient')
+      .should('have.text', 'Omar Porter');
+
+    cy
+      .get('.messaging-composer')
+      .should('contain', '(615) 555-0190');
+
+    cy
+      .then(() => {
+        phonesRequests = 0;
+        phones = textsOff;
+      });
+
+    // Frames are handled in order, so the frame that follows proves that these two loaded nothing.
+    sendPhonesWs({ patient: otherPatient });
+    sendPhonesWs({ category: 'NameChanged' });
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    expectPhonesRequests(1);
+
+    cy
+      .then(() => {
+        phones = 'error';
+      });
+
+    sendPhonesWs();
+
+    cy
+      .wait('@routePhonesError');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    // A change during a load loads again after it.
+    cy
+      .then(() => {
+        phonesRequests = 0;
+        phones = optedOut;
+        holdPhones('routeHeldPhones');
+      });
+
+    sendPhonesWs();
+    sendPhonesWs();
+
+    cy
+      .then(() => gate.requested)
+      .then(() => {
+        const held = gate;
+
+        phones = textsOn;
+        gate = null;
+        held.release();
+      });
+
+    cy
+      .wait('@routeHeldPhones');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    expectPhonesRequests(2);
+
+    // A change during a load that ends after leaving loads nothing more.
+    cy
+      .routeActions()
+      .routeFlows()
+      .then(() => {
+        phonesRequests = 0;
+        phones = optedOut;
+        holdPhones('routeLeftPhones');
+      });
+
+    sendPhonesWs();
+    sendPhonesWs();
+
+    cy
+      .then(() => gate.requested);
+
+    cy
+      .get('[data-worklists-region] .app-nav__link')
+      .first()
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', '/one/worklist/owned-by');
+
+    cy
+      .get('.messaging-composer')
+      .should('not.exist')
+      .then(() => {
+        const held = gate;
+
+        gate = null;
+        held.release();
+      });
+
+    cy
+      .wait('@routeLeftPhones')
+      .wait('@routeActions');
+
+    expectPhonesRequests(1);
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      })
+      .go('back')
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('have.value', 'Call us back.');
+
+    cy
+      .then(() => {
+        phones = optedOut;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('have.attr', 'placeholder', 'Omar opted out of texts.');
+  });
+
   specify('expanding the form hides messages', function() {
     const text = getText({ time: getDayTs(1, 9), body: 'See you soon.', action: testAction });
     const formAction = getAction({
