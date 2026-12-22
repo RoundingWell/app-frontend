@@ -139,6 +139,11 @@
   }
 }
 
+.picklist__scroll,
+.picklist__group {
+  list-style-type: none;
+}
+
 .picklist__scroll {
   overflow-y: auto;
   position: relative;
