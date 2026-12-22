@@ -1256,6 +1256,39 @@ context('patient action messages', function() {
       .find('.js-message-patient')
       .should('not.be.disabled');
 
+    // Texts move to the patient's other number.
+    cy
+      .then(() => {
+        phones = [
+          getPatientPhone({ attributes: { number: '+16155550190', texting: 'off' } }),
+          getPatientPhone({ attributes: { number: '+16155550142' } }),
+        ];
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer__header')
+      .should('contain', 'To Omar Porter (615) 555-0142')
+      .and('not.contain', '(615) 555-0190');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On')
+      .find('.message-patient__phone')
+      .should('have.text', '(615) 555-0142');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
     cy
       .then(() => {
         phonesRequests = 0;
