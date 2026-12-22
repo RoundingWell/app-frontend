@@ -1093,6 +1093,429 @@ context('patient action messages', function() {
       .should('have.value', '\nHi Omar,\nCall us back. ');
   });
 
+  specify('texting status changes', function() {
+    const otherPatient = getPatient();
+    let phones = textsOn;
+    let phonesRequests = 0;
+    let gate;
+    let releaseCreate;
+
+    // Holds each phones response until the gate is released.
+    function holdPhones(alias) {
+      const next = { alias };
+      next.released = new Cypress.Promise(resolve => {
+        next.release = resolve;
+      });
+      next.requested = new Cypress.Promise(resolve => {
+        next.markRequested = resolve;
+      });
+      gate = next;
+
+      return next;
+    }
+
+    // The backend sends this frame when a phone of the patient changes.
+    function sendPhonesWs({ patient = testPatient, category = 'PhonesChanged' } = {}) {
+      cy
+        .sendWs({
+          category,
+          resource: { type: 'patients', id: patient.id },
+          payload: {},
+        });
+    }
+
+    function expectPhonesRequests(count) {
+      cy
+        .then(() => {
+          expect(phonesRequests).to.equal(count);
+        });
+    }
+
+    routeOrganizationMessaging(true);
+    routeMessageAction([]);
+
+    cy
+      .routePatientActions(fx => {
+        fx.data = [testAction];
+        fx.included = [testPatient];
+
+        return fx;
+      })
+      .intercept('POST', '/api/actions', req => {
+        const create = new Cypress.Promise(resolve => {
+          releaseCreate = resolve;
+        });
+
+        return create.then(() => {
+          req.reply({ statusCode: 400, body: { errors: [{ detail: 'Invalid' }] } });
+        });
+      })
+      .as('routeCreateAction')
+      .intercept('GET', '/api/patients/*/phones', req => {
+        phonesRequests += 1;
+
+        if (phones === 'error') {
+          req.alias = 'routePhonesError';
+          req.reply({ forceNetworkError: true });
+          return;
+        }
+
+        const data = phones;
+        const reply = () => req.reply({ body: { data, included: [] } });
+
+        if (!gate) return reply();
+
+        req.alias = gate.alias;
+        gate.markRequested();
+
+        return gate.released.then(reply);
+      })
+      .visit(`/patient/${ testPatient.id }/action/${ testAction.id }`)
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .type('Call us back.');
+
+    cy
+      .then(() => {
+        phones = optedOut;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .should('have.class', 'messaging-composer--disabled')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.value', '')
+      .and('have.attr', 'placeholder', 'Omar opted out of texts.');
+
+    cy
+      .get('.messaging-composer')
+      .find('.messaging-composer__recipient')
+      .should('not.exist');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', '(615) 555-0190')
+      .find('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    cy
+      .get('.message-patient__action')
+      .should('have.length', 1)
+      .and('contain', 'Message Nov 10');
+
+    cy
+      .get('.message-patient__action-link')
+      .focus();
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .should('not.have.class', 'messaging-composer--disabled')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    cy
+      .get('.messaging-composer__recipient')
+      .should('have.text', 'Omar Porter');
+
+    cy
+      .get('.messaging-composer')
+      .should('contain', '(615) 555-0190');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On')
+      .and('contain', '(615) 555-0190');
+
+    // The open actions stay in place, so the focused action keeps its focus.
+    cy
+      .focused()
+      .should('have.class', 'message-patient__action-link')
+      .and('contain', 'Message Nov 10');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
+    // Texts move to the patient's other number.
+    cy
+      .then(() => {
+        phones = [
+          getPatientPhone({ attributes: { number: '+16155550190', texting: 'off' } }),
+          getPatientPhone({ attributes: { number: '+16155550142' } }),
+        ];
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer__header')
+      .should('contain', 'To Omar Porter (615) 555-0142')
+      .and('not.contain', '(615) 555-0190');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On')
+      .find('.message-patient__phone')
+      .should('have.text', '(615) 555-0142');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
+    cy
+      .then(() => {
+        phonesRequests = 0;
+        phones = textsOff;
+      });
+
+    // Frames are handled in order, so the frame that follows proves that these two loaded nothing.
+    sendPhonesWs({ patient: otherPatient });
+    sendPhonesWs({ category: 'NameChanged' });
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off')
+      .find('.message-patient__phone')
+      .should('not.exist');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    expectPhonesRequests(1);
+
+    cy
+      .then(() => {
+        phones = 'error';
+      });
+
+    sendPhonesWs();
+
+    cy
+      .wait('@routePhonesError');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('be.disabled')
+      .and('have.attr', 'placeholder', 'Texting Omar is turned off.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off');
+
+    // A change during a load loads again after it.
+    cy
+      .then(() => {
+        phonesRequests = 0;
+        phones = optedOut;
+        holdPhones('routeHeldPhones');
+      });
+
+    sendPhonesWs();
+    sendPhonesWs();
+
+    cy
+      .then(() => gate.requested)
+      .then(() => {
+        const held = gate;
+
+        phones = textsOn;
+        gate = null;
+        held.release();
+      });
+
+    cy
+      .wait('@routeHeldPhones');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('not.be.disabled')
+      .and('have.value', 'Call us back.');
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On');
+
+    expectPhonesRequests(2);
+
+    // The button stays disabled while a new message action saves, whatever the texting.
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .click();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient', { timeout: 1000 })
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOff;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off');
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts On');
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient', { timeout: 1000 })
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOff;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient__opt-in')
+      .should('contain', 'Texts Off')
+      .then(() => releaseCreate());
+
+    cy
+      .wait('@routeCreateAction');
+
+    // Texts are off when the save ends, so the button stays disabled until texts are on again.
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('be.disabled');
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.message-patient')
+      .find('.js-message-patient')
+      .should('not.be.disabled');
+
+    // A change during a load that ends after leaving loads nothing more.
+    cy
+      .routeActions()
+      .routeFlows()
+      .then(() => {
+        phonesRequests = 0;
+        phones = optedOut;
+        holdPhones('routeLeftPhones');
+      });
+
+    sendPhonesWs();
+    sendPhonesWs();
+
+    cy
+      .then(() => gate.requested);
+
+    cy
+      .get('[data-worklists-region] .app-nav__link')
+      .first()
+      .click();
+
+    cy
+      .location('pathname')
+      .should('equal', '/one/worklist/owned-by');
+
+    cy
+      .get('.messaging-composer')
+      .should('not.exist')
+      .then(() => {
+        const held = gate;
+
+        gate = null;
+        held.release();
+      });
+
+    cy
+      .wait('@routeLeftPhones')
+      .wait('@routeActions');
+
+    expectPhonesRequests(1);
+
+    cy
+      .then(() => {
+        phones = textsOn;
+      })
+      .go('back')
+      .wait('@routeAction');
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('have.value', 'Call us back.');
+
+    cy
+      .then(() => {
+        phones = optedOut;
+      });
+
+    sendPhonesWs();
+
+    cy
+      .get('.messaging-composer')
+      .find('.js-input')
+      .should('have.attr', 'placeholder', 'Omar opted out of texts.');
+
+    cy
+      .get('.message-patient__opted-out')
+      .should('have.text', 'Opted Out');
+  });
+
   specify('expanding the form hides messages', function() {
     const text = getText({ time: getDayTs(1, 9), body: 'See you soon.', action: testAction });
     const formAction = getAction({

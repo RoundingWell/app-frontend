@@ -245,8 +245,7 @@ const MessagesView = View.extend({
     this.showChildView('composer', new ComposerView({
       model: draft,
       patient: this.getOption('patient'),
-      phone: this.getOption('phone'),
-      status: this.getOption('status'),
+      state: this.getOption('texting'),
     }));
   },
   showWindow({ models, hasOlder }) {

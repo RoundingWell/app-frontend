@@ -1,3 +1,4 @@
+import Backbone from 'backbone';
 import dayjs from 'dayjs';
 import hbs from 'handlebars-inline-precompile';
 import { Radio, View, CollectionView } from 'marionette';
@@ -60,39 +61,83 @@ const MessagePatientActionsView = CollectionView.extend({
   },
 });
 
-const MessagePatientView = View.extend({
-  className: 'message-patient',
+// Renders again when the status or the phone changes, so the rest of the widget stays in place.
+const MessagePatientStatusView = View.extend({
+  className: 'message-patient__opt-in',
   template: hbs`
-    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.texting }}</div>
-    <div class="message-patient__opt-in">
-      {{~#if status}}
-        {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else if isTextsOn}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOn }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOff }}</span>{{/if}}
-        {{#if phone}}<span class="message-patient__phone">{{formatPhoneNumber phone}}</span>{{/if}}
-      {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noTextingNumber }}{{/if~}}
-    </div>
-    <div data-actions-region></div>
-    {{#if canMessagePatient}}<button class="button button--primary message-patient__button js-message-patient" type="button" {{#unless isTextsOn}}disabled{{/unless}}>{{far "paper-plane-top"}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.messagePatient }}</span></button>{{/if}}
+    {{~#if status}}
+      {{#if isOptedOut}}<span class="message-patient__opted-out">{{ @intl.patients.shared.widgets.messagePatientViews.optedOut }}</span>{{else if isTextsOn}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOn }}</span>{{else}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.textsOff }}</span>{{/if}}
+      {{#if phone}}<span class="message-patient__phone">{{formatPhoneNumber phone}}</span>{{/if}}
+    {{else}}{{ @intl.patients.shared.widgets.messagePatientViews.noTextingNumber }}{{/if~}}
   `,
-  regions: { actions: '[data-actions-region]' },
-  ui: { messagePatient: '.js-message-patient' },
-  triggers: { 'click @ui.messagePatient': 'click:messagePatient' },
-  collectionEvents: {
-    'change:_state': 'onChangeActionState',
-    'update': 'showActions',
+  stateEvents: {
+    'change:status change:phone': 'render',
   },
   templateContext() {
-    const { phone, status } = this.getOption('messaging');
+    const { phone, status } = this.getState().attributes;
 
     return {
       phone,
       status,
       isOptedOut: status === 'opted_out',
       isTextsOn: status === 'texts_on',
-      canMessagePatient: this.getOption('canMessagePatient'),
     };
   },
-  setMessagePatientDisabled(isDisabled) {
-    this.getUI('messagePatient')[0].disabled = isDisabled;
+});
+
+const MessagePatientView = View.extend({
+  className: 'message-patient',
+  template: hbs`
+    <div class="widgets__heading">{{ @intl.patients.shared.widgets.messagePatientViews.texting }}</div>
+    <div data-status-region></div>
+    <div data-actions-region></div>
+    {{#if canMessagePatient}}<button class="button button--primary message-patient__button js-message-patient" type="button" {{#if isMessagePatientDisabled}}disabled{{/if}}>{{far "paper-plane-top"}}<span>{{ @intl.patients.shared.widgets.messagePatientViews.messagePatient }}</span></button>{{/if}}
+  `,
+  regions: {
+    status: {
+      el: '[data-status-region]',
+      replaceElement: true,
+    },
+    actions: '[data-actions-region]',
+  },
+  ui: { messagePatient: '.js-message-patient' },
+  triggers: { 'click @ui.messagePatient': 'click:messagePatient' },
+  collectionEvents: {
+    'change:_state': 'onChangeActionState',
+    'update': 'showActions',
+  },
+  // The status and the phone change when the patient's phones change; isSaving is true while a new message action saves.
+  // This view does not render again, so the button and the open actions keep their focus.
+  createState() {
+    const { phone, status } = this.getOption('messaging');
+
+    return new Backbone.Model({ phone, status, isSaving: false });
+  },
+  stateEvents: {
+    change: 'updateMessagePatient',
+  },
+  templateContext() {
+    return {
+      canMessagePatient: this.getOption('canMessagePatient'),
+      isMessagePatientDisabled: this.isMessagePatientDisabled(),
+    };
+  },
+  isMessagePatientDisabled() {
+    const { status, isSaving } = this.getState().attributes;
+
+    return isSaving || status !== 'texts_on';
+  },
+  // The button shows only when a new message action can be added, so this list can be empty.
+  updateMessagePatient() {
+    for (const button of this.getUI('messagePatient')) {
+      button.disabled = this.isMessagePatientDisabled();
+    }
+  },
+  setTexting({ status, phone }) {
+    this.getState().set({ status, phone });
+  },
+  setSaving(isSaving) {
+    this.getState().set({ isSaving });
   },
   onChangeActionState(action) {
     if (action.isDone()) this.collection.remove(action);
@@ -111,6 +156,7 @@ const MessagePatientView = View.extend({
     }));
   },
   onRender() {
+    this.showChildView('status', new MessagePatientStatusView({ state: this.getState() }));
     this.showActions();
   },
 });

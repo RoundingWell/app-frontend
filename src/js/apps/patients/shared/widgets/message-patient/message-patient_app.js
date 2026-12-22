@@ -4,6 +4,8 @@ import { addError } from 'js/datadog';
 
 import App from 'js/base/app';
 
+import watchTexting from 'js/apps/patients/shared/messaging/texting-updates';
+
 import { MessagePatientView, MessagePatientLoadingView, MessagePatientErrorView } from './message-patient_views';
 
 export default App.extend({
@@ -35,17 +37,21 @@ export default App.extend({
     this.programAction = programAction;
     this.actions = Radio.request('entities', 'actions:collection', actions.filter(action => action.canHaveMessages()));
 
-    this.showView(new MessagePatientView({
+    const view = new MessagePatientView({
       messaging: phones.getTexting(),
       collection: this.actions,
       patientId: patient.id,
       canMessagePatient: !!programAction,
-    }));
+    });
+
+    this.showView(view);
+
+    this.stopTexting = watchTexting(patient.id, texting => view.setTexting(texting));
   },
   async onClickMessagePatient() {
     const action = this.programAction.createAction({ patient: this.patient });
 
-    this.getView().setMessagePatientDisabled(true);
+    this.getView().setSaving(true);
 
     const isSaved = await action.saveAll().then(() => true, error => {
       addError(error);
@@ -54,7 +60,7 @@ export default App.extend({
 
     if (!this.isRunning()) return;
 
-    this.getView().setMessagePatientDisabled(false);
+    this.getView().setSaving(false);
 
     if (!isSaved) return;
 
@@ -63,6 +69,10 @@ export default App.extend({
       patientId: this.patient.id,
       actionId: action.id,
     });
+  },
+  onStop() {
+    this.stopTexting?.();
+    this.stopTexting = null;
   },
   handleStartFailure(error) {
     this.showView(new MessagePatientErrorView());
