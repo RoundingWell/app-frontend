@@ -195,8 +195,9 @@ const MessagesView = View.extend({
     if (!this.days.length) return;
 
     const viewport = this.getOption('viewport');
+    // The extra 24px keeps the end of the history off the bottom edge of the viewport.
     viewport.scrollBy({
-      top: this.el.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom,
+      top: this.el.getBoundingClientRect().bottom - viewport.getBoundingClientRect().bottom + 24,
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     });
   },
