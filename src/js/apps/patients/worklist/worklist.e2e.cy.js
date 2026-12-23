@@ -2871,6 +2871,145 @@ context('worklist page', function() {
       .should('contain', 'Try narrowing your filters.');
   });
 
+  specify('maximum list count reached - sorting', function() {
+    const getSubsets = getEntity => {
+      const getItem = attributes => getEntity({
+        attributes,
+        relationships: {
+          state: getRelationship(stateTodo),
+          patient: getRelationship(testPatient1),
+        },
+      });
+
+      return {
+        '-created_at': [
+          getItem({ name: 'Newest Added', created_at: testTsSubtract(1), updated_at: testTsSubtract(1) }),
+          getItem({ name: 'Newest Updated', created_at: testTsSubtract(2), updated_at: testTs() }),
+        ],
+        'created_at': [
+          getItem({ name: 'Oldest Added', created_at: testTsSubtract(20), updated_at: testTsSubtract(20) }),
+        ],
+      };
+    };
+
+    const actionSubsets = getSubsets(getAction);
+    const flowSubsets = getSubsets(getFlow);
+
+    const replyActions = req => {
+      req.reply({
+        body: {
+          data: actionSubsets[req.query.sort],
+          included: [testPatient1],
+          meta: { actions: { total: 1000 }, worklist: uuid() },
+        },
+      });
+    };
+
+    const selectSort = text => {
+      cy
+        .get('.worklist-list__filter-sort')
+        .click()
+        .get('.picklist')
+        .contains(text)
+        .click();
+    };
+
+    const shouldListFirst = text => {
+      cy
+        .get('.app-frame__content')
+        .find('.worklist-list__item')
+        .first()
+        .should('contain', text);
+    };
+
+    cy
+      .routesForPatientAction()
+      .intercept('GET', '/api/actions?*', replyActions)
+      .as('routeActions')
+      .intercept('GET', '/api/flows?*', req => {
+        req.reply({
+          body: {
+            data: flowSubsets[req.query.sort],
+            included: [testPatient1],
+            meta: { flows: { total: 1000 }, worklist: uuid() },
+          },
+        });
+      })
+      .as('routeFlows')
+      .visit('/worklist/shared-by')
+      .wait('@routeActions');
+
+    shouldListFirst('Newest Added');
+
+    selectSort('Updated: Newest - Oldest');
+
+    shouldListFirst('Newest Updated');
+
+    cy
+      .get('@routeActions.all')
+      .should('have.length', 1);
+
+    selectSort('Added: Oldest - Newest');
+
+    cy
+      .wait('@routeActions');
+
+    shouldListFirst('Oldest Added');
+
+    selectSort('Added: Newest - Oldest');
+
+    cy
+      .wait('@routeActions');
+
+    shouldListFirst('Newest Added');
+
+    cy
+      .get('.worklist-list__toggle')
+      .contains('Flows')
+      .click()
+      .wait('@routeFlows');
+
+    shouldListFirst('Newest Added');
+
+    selectSort('Added: Oldest - Newest');
+
+    cy
+      .wait('@routeFlows');
+
+    shouldListFirst('Oldest Added');
+
+    // The sort of a list that is still loading applies once it is known to be a subset
+    let releaseInitialList;
+    const initialList = new Cypress.Promise(resolve => {
+      releaseInitialList = resolve;
+    });
+
+    cy
+      .clearLocalStorage()
+      .intercept({ method: 'GET', url: '/api/actions?*', times: 1 }, req => {
+        return initialList.then(() => {
+          replyActions(req);
+        });
+      })
+      .as('routeInitialActions')
+      .visit('/worklist/shared-by');
+
+    selectSort('Added: Oldest - Newest');
+
+    cy
+      .get('.worklist-list__filter-sort')
+      .should('contain', 'Added: Oldest - Newest')
+      .then(() => {
+        releaseInitialList();
+      })
+      .wait('@routeInitialActions')
+      .itsUrl()
+      .its('search')
+      .should('contain', 'sort=-created_at');
+
+    shouldListFirst('Oldest Added');
+  });
+
   specify('non-existent worklist', function() {
     cy
       .visit('/worklist/test')
@@ -4267,6 +4406,11 @@ context('worklist page', function() {
       .find('.worklist-list__item')
       .last()
       .should('contain', 'Created Least Recent');
+
+    // A complete list is sorted without being requested again
+    cy
+      .get('@routeActions.all')
+      .should('have.length', 1);
 
     cy
       .get('.app-frame__content')
