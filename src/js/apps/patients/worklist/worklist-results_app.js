@@ -34,8 +34,11 @@ export default App.extend({
   prepareStart(options, { signal }) {
     return this.loadResults({ signal });
   },
-  onStart(app, options, collection) {
-    this.showCollection(collection);
+  onStart(app, options, results) {
+    this.showCollection(results);
+
+    // The sort may have changed while the list was loading.
+    if (this.isSubsetStale()) this.refreshList();
   },
   showResults(filtersState) {
     this.filtersState = filtersState;
@@ -106,7 +109,10 @@ export default App.extend({
       return false;
     });
   },
-  showCollection({ collection, query, filters, sortOptions, isFlowType }) {
+  showCollection({ collection, query, serverSort, filters, sortOptions, isFlowType }) {
+    const { total } = collection.getMeta(isFlowType ? 'flows' : 'actions') || {};
+    this.isSubset = collection.length < total;
+    this.serverSort = serverSort;
     this.query = query;
     this.filters = filters;
     this.sortOptions = sortOptions;
@@ -235,9 +241,10 @@ export default App.extend({
       fields,
       include: includes.join(','),
     };
+    const serverSort = this.getServerSort();
 
-    return Radio.request('entities', entityRequest, { data: query, signal })
-      .then(collection => ({ collection, query, filters, sortOptions, isFlowType }));
+    return Radio.request('entities', entityRequest, { data: { ...query, sort: serverSort }, signal })
+      .then(collection => ({ collection, query, serverSort, filters, sortOptions, isFlowType }));
   },
   showUpdateSuccess(itemCount, isFlowType) {
     if (isFlowType) {
@@ -308,7 +315,20 @@ export default App.extend({
     const sortId = this.getState().getSort();
     return this.getSortOption(sortId).getComparator();
   },
+  getServerSort() {
+    const sortId = this.getState().getSort();
+    return this.getSortOption(sortId).get('server_sort');
+  },
+  // Sorting a subset cannot reveal the matches that the server left out of it.
+  isSubsetStale() {
+    return this.isSubset && this.serverSort !== this.getServerSort();
+  },
   onChangeStateSort() {
+    if (this.isSubsetStale()) {
+      this.refreshList();
+      return;
+    }
+
     const listView = this.getView().getChildView('list');
     listView.setComparator(this.getComparator());
   },

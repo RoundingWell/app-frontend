@@ -20,6 +20,8 @@ const SortOption = Backbone.Model.extend({
     direction: 'desc',
     field_key: 'value',
     entities: ['actions', 'flows'],
+    // Selects the subset returned when a list exceeds the server maximum
+    server_sort: '-created_at',
   },
   getComparator() {
     const comparator = this.get('comparator');
@@ -143,6 +145,7 @@ const defaultSortOptions = [
     id: 'sortCreatedAsc',
     text: i18n.sortCreatedOptions.asc,
     direction: 'asc',
+    server_sort: 'created_at',
     comparator: createdAtComparator,
   },
   {
